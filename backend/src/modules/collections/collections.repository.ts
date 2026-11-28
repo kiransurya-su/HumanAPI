@@ -1,5 +1,4 @@
-import { Prisma, type Collection } from '@prisma/client';
-import { prisma } from '../../services/prisma.service';
+import { Prisma, prisma, type Collection } from '../../services/prisma.service';
 import { AppError } from '../../utils/errors';
 import type { CreateCollectionInput, UpdateCollectionInput } from './collections.schemas';
 

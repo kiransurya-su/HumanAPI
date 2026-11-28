@@ -1,4 +1,4 @@
-import type { DataRecord } from '@prisma/client';
+import type { DataRecord } from '../../services/prisma.service';
 import { storageService } from '../../services/storage.service';
 import { AppError } from '../../utils/errors';
 import {

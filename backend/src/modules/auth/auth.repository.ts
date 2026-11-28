@@ -1,4 +1,4 @@
-import type { User } from '@prisma/client';
+import type { User } from '../../services/prisma.service';
 import { usersRepository } from '../users/users.repository';
 
 export class AuthRepository {

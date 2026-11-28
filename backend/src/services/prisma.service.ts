@@ -1,5 +1,16 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../../generated/prisma';
 import { env } from '../config/env';
+
+export {
+  Prisma,
+  PrismaClient,
+  type ApiRequestLog,
+  type ApiToken,
+  type Collection,
+  type CustomEndpoint,
+  type DataRecord,
+  type User,
+} from '../../generated/prisma';
 
 declare global {
   // eslint-disable-next-line no-var

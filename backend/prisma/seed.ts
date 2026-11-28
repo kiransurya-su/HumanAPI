@@ -1,5 +1,5 @@
 import dotenv from 'dotenv';
-import { PrismaClient, type Prisma } from '@prisma/client';
+import { PrismaClient, type Prisma } from '../generated/prisma';
 import {
   validateRecordDataAgainstFields,
   type CollectionFieldDefinition,

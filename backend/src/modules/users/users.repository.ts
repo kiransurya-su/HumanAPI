@@ -1,5 +1,4 @@
-import type { User } from '@prisma/client';
-import { prisma } from '../../services/prisma.service';
+import { prisma, type User } from '../../services/prisma.service';
 import type { UpdateProfileInput } from './users.schemas';
 
 export class UsersRepository {

@@ -1,4 +1,4 @@
-import type { User } from '@prisma/client';
+import type { User } from '../../services/prisma.service';
 import type { VerifiedAuthUser } from '../../services/supabase.service';
 import { AppError } from '../../utils/errors';
 import { usersRepository } from './users.repository';

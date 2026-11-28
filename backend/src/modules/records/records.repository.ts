@@ -1,5 +1,9 @@
-import type { Collection, DataRecord, Prisma } from '@prisma/client';
-import { prisma } from '../../services/prisma.service';
+import {
+  prisma,
+  type Collection,
+  type DataRecord,
+  type Prisma,
+} from '../../services/prisma.service';
 
 export type DataRecordWithCollection = DataRecord & {
   collection: Collection;
