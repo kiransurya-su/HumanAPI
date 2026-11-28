@@ -3,6 +3,35 @@ import { z } from 'zod';
 
 dotenv.config();
 
+const PLACEHOLDER_TOKENS = [
+  '[PROJECT_REF]',
+  '[DB_PASSWORD]',
+  'your-project-ref',
+  'your-supabase-anon-or-publishable-key',
+  'your-supabase-service-role-secret-key',
+];
+
+function containsPlaceholder(value: string | undefined): boolean {
+  if (!value) {
+    return false;
+  }
+  return PLACEHOLDER_TOKENS.some((token) => value.includes(token));
+}
+
+const rawNodeEnv = process.env['NODE_ENV'] ?? 'development';
+
+// If developer copied `.env.example` with `[PROJECT_REF]`, normalize brackets in dev
+// so `npm run dev:backend` can boot and print an actionable setup warning instead of crashing.
+if (
+  rawNodeEnv === 'development' &&
+  process.env['SUPABASE_URL']?.includes('[PROJECT_REF]')
+) {
+  process.env['SUPABASE_URL'] = process.env['SUPABASE_URL'].replace(
+    '[PROJECT_REF]',
+    'your-project-ref',
+  );
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -37,6 +66,17 @@ if (!parsed.success) {
     .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
     .join('; ');
   throw new Error(`Invalid backend environment configuration: ${formatted}`);
+}
+
+export const isSupabasePlaceholderConfig =
+  containsPlaceholder(parsed.data.SUPABASE_URL) ||
+  containsPlaceholder(parsed.data.SUPABASE_ANON_KEY) ||
+  containsPlaceholder(parsed.data.SUPABASE_SERVICE_ROLE_KEY);
+
+if (parsed.data.NODE_ENV === 'production' && isSupabasePlaceholderConfig) {
+  throw new Error(
+    'Refusing to start in production with placeholder Supabase credentials in environment.',
+  );
 }
 
 export const env = parsed.data;

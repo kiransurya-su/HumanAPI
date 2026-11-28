@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { env } from '../config/env';
+import { env, isSupabasePlaceholderConfig } from '../config/env';
 import { AppError } from '../utils/errors';
 
 export interface VerifiedAuthUser {
@@ -43,6 +43,7 @@ export class SupabaseService {
   }
 
   private createEphemeralClient(): SupabaseClient {
+    this.ensureConfigured();
     return createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
       auth: {
         persistSession: false,
@@ -50,6 +51,16 @@ export class SupabaseService {
         detectSessionInUrl: false,
       },
     });
+  }
+
+  private ensureConfigured(): void {
+    if (env.NODE_ENV !== 'test' && isSupabasePlaceholderConfig) {
+      throw new AppError(
+        503,
+        'CONFIG_ERROR',
+        'Supabase credentials in backend/.env are still set to template placeholders. Replace SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, and DATABASE_URL with your real Supabase project values.',
+      );
+    }
   }
 
   async registerUser(params: {
@@ -170,6 +181,7 @@ export class SupabaseService {
    * Authorization strictly uses `user.id` (UUID), never `user_metadata`.
    */
   async verifyAccessToken(accessToken: string): Promise<VerifiedAuthUser> {
+    this.ensureConfigured();
     const { data, error } = await this.publicClient.auth.getUser(accessToken);
 
     if (error || !data.user || !data.user.email) {

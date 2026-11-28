@@ -15,6 +15,15 @@ export const corsOptions: CorsOptions = {
       return;
     }
 
+    // Allow dynamic local Expo Web ports (e.g. 8081, 8082) during local development only
+    if (
+      env.NODE_ENV === 'development' &&
+      /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)
+    ) {
+      callback(null, true);
+      return;
+    }
+
     callback(new AppError(403, 'FORBIDDEN', 'Origin is not permitted by CORS policy'));
   },
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],

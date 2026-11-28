@@ -14,6 +14,7 @@ export type ErrorCode =
   | 'INVALID_FILTER'
   | 'UNAUTHORIZED_FIELD'
   | 'COLLECTION_NOT_FOUND'
+  | 'CONFIG_ERROR'
   | 'INTERNAL_ERROR';
 
 export class AppError extends Error {
