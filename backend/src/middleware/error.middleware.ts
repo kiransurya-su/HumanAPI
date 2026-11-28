@@ -1,0 +1,44 @@
+import type { NextFunction, Request, Response } from 'express';
+import { env } from '../config/env';
+import { logger } from '../config/logger';
+import { AppError } from '../utils/errors';
+
+export function notFoundHandler(req: Request, _res: Response, next: NextFunction): void {
+  next(new AppError(404, 'NOT_FOUND', `Route ${req.method} ${req.originalUrl} not found`));
+}
+
+export function errorHandler(
+  err: unknown,
+  req: Request,
+  res: Response,
+  _next: NextFunction,
+): void {
+  if (err instanceof AppError) {
+    if (err.statusCode >= 500) {
+      logger.error({ err, path: req.originalUrl, method: req.method }, err.message);
+    }
+
+    res.status(err.statusCode).json({
+      error: {
+        code: err.code,
+        message: err.message,
+        ...(err.details !== undefined ? { details: err.details } : {}),
+      },
+    });
+    return;
+  }
+
+  logger.error({ err, path: req.originalUrl, method: req.method }, 'Unhandled server error');
+
+  res.status(500).json({
+    error: {
+      code: 'INTERNAL_ERROR',
+      message:
+        env.NODE_ENV === 'production'
+          ? 'An unexpected internal error occurred'
+          : err instanceof Error
+            ? err.message
+            : 'Unknown error',
+    },
+  });
+}

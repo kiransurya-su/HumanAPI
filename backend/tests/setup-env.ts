@@ -1,0 +1,9 @@
+process.env['NODE_ENV'] = 'test';
+process.env['PORT'] = '4001';
+process.env['LOG_LEVEL'] = 'silent';
+process.env['CORS_ORIGINS'] = 'http://localhost:8081';
+process.env['DATABASE_URL'] = 'postgresql://postgres:postgres@localhost:5432/humanapi_test';
+process.env['DIRECT_URL'] = 'postgresql://postgres:postgres@localhost:5432/humanapi_test';
+process.env['SUPABASE_URL'] = 'https://example-project.supabase.co';
+process.env['SUPABASE_ANON_KEY'] = 'test-anon-key';
+process.env['SUPABASE_SERVICE_ROLE_KEY'] = 'test-service-role-key';

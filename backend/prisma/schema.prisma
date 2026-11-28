@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id          String   @id @db.Uuid
+  email       String   @unique
+  displayName String?  @map("display_name")
+  avatarUrl   String?  @map("avatar_url")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  collections Collection[]
+  records     DataRecord[]
+  endpoints   CustomEndpoint[]
+  apiTokens   ApiToken[]
+  requestLogs ApiRequestLog[]
+
+  @@map("users")
+}
+
+model Collection {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String
+  description String?
+  /// Array<{ key: string; type: 'string' | 'number' | 'boolean' | 'date' | 'json'; required: boolean }>
+  fields      Json     @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  records   DataRecord[]
+  endpoints CustomEndpoint[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("collections")
+}
+
+model DataRecord {
+  id           String   @id @default(uuid()) @db.Uuid
+  collectionId String   @map("collection_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  data         Json     @db.JsonB
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([collectionId])
+  @@index([userId, collectionId])
+  @@index([data], type: Gin)
+  @@map("data_records")
+}
+
+model CustomEndpoint {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  collectionId   String   @map("collection_id") @db.Uuid
+  name           String
+  slug           String
+  method         String   @default("GET")
+  selectedFields Json     @map("selected_fields") @db.JsonB
+  allowedFilters Json     @map("allowed_filters") @db.JsonB
+  sort           Json?    @db.JsonB
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  collection  Collection      @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  tokens      ApiToken[]
+  requestLogs ApiRequestLog[]
+
+  @@unique([userId, slug])
+  @@index([userId])
+  @@index([collectionId])
+  @@index([slug])
+  @@map("custom_endpoints")
+}
+
+model ApiToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  endpointId String    @map("endpoint_id") @db.Uuid
+  name       String    @default("Default Token")
+  tokenHash  String    @unique @map("token_hash")
+  prefix     String
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint    CustomEndpoint  @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  requestLogs ApiRequestLog[]
+
+  @@index([userId])
+  @@index([endpointId])
+  @@index([tokenHash])
+  @@map("api_tokens")
+}
+
+model ApiRequestLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  endpointId String   @map("endpoint_id") @db.Uuid
+  tokenId    String?  @map("token_id") @db.Uuid
+  status     Int
+  latencyMs  Int      @map("latency_ms")
+  errorCode  String?  @map("error_code")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint CustomEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  token    ApiToken?      @relation(fields: [tokenId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([endpointId, createdAt])
+  @@index([tokenId])
+  @@map("api_request_logs")
+}

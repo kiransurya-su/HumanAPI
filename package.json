@@ -1,0 +1,23 @@
+{
+  "name": "humanapi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HumanAPI — Personal Data API Platform monorepo",
+  "workspaces": [
+    "backend",
+    "mobile"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev --workspace=backend",
+    "dev:mobile": "npm run start --workspace=mobile",
+    "android": "npm run android --workspace=mobile",
+    "build:backend": "npm run build --workspace=backend",
+    "typecheck": "npm run typecheck --workspace=backend && npm run typecheck --workspace=mobile",
+    "test": "npm run test --workspace=backend",
+    "prisma:generate": "npm run prisma:generate --workspace=backend",
+    "prisma:migrate": "npm run prisma:migrate --workspace=backend"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

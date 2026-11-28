@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "HumanAPI",
+    "slug": "humanapi",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "humanapi",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#070B19",
+      "resizeMode": "contain"
+    },
+    "androidStatusBar": {
+      "backgroundColor": "#070B19",
+      "barStyle": "light-content"
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#0B1124",
+      "barStyle": "light-content"
+    },
+    "android": {
+      "package": "dev.humanapi.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#070B19"
+      }
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "dev.humanapi.mobile"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
