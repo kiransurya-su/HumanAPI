@@ -8,6 +8,8 @@ import { managementRateLimiter } from './middleware/rate-limit.middleware';
 import { requestLogger } from './middleware/request-logger.middleware';
 import { analyticsRouter } from './modules/analytics/analytics.routes';
 import { authRouter } from './modules/auth/auth.routes';
+import { collectionsRouter } from './modules/collections/collections.routes';
+import { recordsRouter } from './modules/records/records.routes';
 import { usersRouter } from './modules/users/users.routes';
 
 export function createApp(): Express {
@@ -39,6 +41,8 @@ export function createApp(): Express {
   // Plane A: Management API (Supabase JWT verified per module router)
   app.use('/api/v1', managementRateLimiter);
   app.use('/api/v1/users', usersRouter);
+  app.use('/api/v1/collections', collectionsRouter);
+  app.use('/api/v1/records', recordsRouter);
   app.use('/api/v1/analytics', analyticsRouter);
 
   app.use(notFoundHandler);

@@ -147,22 +147,27 @@ describe('Phase 1 — Auth Plane A, Security Boundaries & Dashboard Summary', ()
         displayName: mockUser.displayName,
       });
       jest.spyOn(prisma.user, 'upsert').mockResolvedValue(mockUser);
-      const findUniqueSpy = jest.spyOn(prisma.user, 'findUnique').mockResolvedValue(mockUser);
+      const collectionCountSpy = jest
+        .spyOn(prisma.collection, 'count')
+        .mockResolvedValue(2);
+      jest.spyOn(prisma.dataRecord, 'count').mockResolvedValue(5);
+      jest.spyOn(prisma.customEndpoint, 'count').mockResolvedValue(1);
+      jest.spyOn(prisma.apiRequestLog, 'count').mockResolvedValue(12);
+      jest.spyOn(prisma.apiRequestLog, 'findMany').mockResolvedValue([]);
 
       const res = await request(app)
         .get('/api/v1/analytics/summary?days=14')
         .set('Authorization', 'Bearer valid-supabase-jwt');
 
       expect(res.status).toBe(200);
-      expect(findUniqueSpy).toHaveBeenCalledWith({
-        where: { id: mockUser.id },
-        select: { id: true },
+      expect(collectionCountSpy).toHaveBeenCalledWith({
+        where: { userId: mockUser.id },
       });
       expect(res.body.data).toEqual({
-        collectionsCount: 0,
-        recordsCount: 0,
-        activeEndpointsCount: 0,
-        totalRequestsCount: 0,
+        collectionsCount: 2,
+        recordsCount: 5,
+        activeEndpointsCount: 1,
+        totalRequestsCount: 12,
         windowDays: 14,
         recentActivity: [],
       });

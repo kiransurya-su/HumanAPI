@@ -6,6 +6,6 @@
     "outDir": "./dist",
     "types": ["node", "jest"]
   },
-  "include": ["src/**/*", "tests/**/*"],
+  "include": ["src/**/*", "tests/**/*", "prisma/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }
