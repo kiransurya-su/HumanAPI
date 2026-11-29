@@ -26,6 +26,13 @@ export function createApp(): Express {
 
   app.use(enforceHttpsInProduction);
   app.use(helmet());
+  app.use((_req, res, next) => {
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=(), payment=()',
+    );
+    next();
+  });
   app.use(express.json({ limit: '1mb' }));
   app.use(requestLogger);
 

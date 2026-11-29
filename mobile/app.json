@@ -29,6 +29,10 @@
       "supportsTablet": false,
       "bundleIdentifier": "dev.humanapi.mobile"
     },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store"

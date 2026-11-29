@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+backend/dist
+backend/generated
+mobile
+.git
+.agents
+.expo
+coverage
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store

@@ -28,6 +28,21 @@ export function errorHandler(
     return;
   }
 
+  // Handle malformed JSON payloads cleanly without leaking parser internals
+  if (
+    err instanceof SyntaxError &&
+    (err as { status?: unknown }).status === 400 &&
+    'body' in err
+  ) {
+    res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Malformed JSON in request body',
+      },
+    });
+    return;
+  }
+
   if (
     isDatabasePlaceholderConfig &&
     err instanceof Error &&
