@@ -1,26 +1,59 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  Braces,
+  Download,
+  FileJson2,
+  LayoutList,
+  Pencil,
+  Settings2,
+  Share2,
+  Trash2,
+  Upload,
+} from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
+import { Platform, Share } from 'react-native';
+import { FieldTypeBadge } from '@/components/FieldTypeBadge';
+import { ResponsiveContainer } from '@/components/ResponsiveContainer';
+import { Alert, AlertIcon, AlertText } from '@/components/ui/alert';
+import { Badge, BadgeText } from '@/components/ui/badge';
+import { Box } from '@/components/ui/box';
 import {
-  RefreshControl,
-  ScrollView,
-  Share,
-  StyleSheet,
-  View,
-} from 'react-native';
-import {
-  ActivityIndicator,
   Button,
-  Dialog,
-  FAB,
-  IconButton,
+  ButtonIcon,
+  ButtonSpinner,
+  ButtonText,
+} from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Divider } from '@/components/ui/divider';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import {
+  AddIcon,
+  AlertCircleIcon,
+  ArrowLeftIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  CopyIcon,
+  Icon,
+} from '@/components/ui/icon';
+import {
   Modal,
-  Portal,
-  Text,
-  TextInput,
-} from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { FadeInView } from '@/components/FadeInView';
+  ModalBackdrop,
+  ModalBody,
+  ModalCloseButton,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+} from '@/components/ui/modal';
+import { RefreshControl } from '@/components/ui/refresh-control';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
+import { Textarea, TextareaInput } from '@/components/ui/textarea';
+import { VStack } from '@/components/ui/vstack';
 import {
   useCollectionDetail,
   useCollectionRecords,
@@ -29,7 +62,6 @@ import {
   useImportRecords,
 } from '@/hooks/useCollections';
 import { MobileApiError, recordsApi } from '@/services/api-client';
-import { cardShadow, palette } from '@/theme/theme';
 import type { CollectionFieldDefinition, DataRecordItem } from '@/types/api';
 
 function buildImportSample(fields: CollectionFieldDefinition[]): string {
@@ -58,7 +90,7 @@ function buildImportSample(fields: CollectionFieldDefinition[]): string {
 
 function formatCellValue(value: unknown): string {
   if (value === null || value === undefined) {
-    return '—';
+    return 'null';
   }
   if (typeof value === 'object') {
     return JSON.stringify(value);
@@ -69,51 +101,93 @@ function formatCellValue(value: unknown): string {
 function RecordCard({
   record,
   fields,
+  rawJsonMode,
   onEdit,
   onDelete,
 }: {
-  record: DataRecordItem;
-  fields: CollectionFieldDefinition[];
-  onEdit: () => void;
-  onDelete: () => void;
+  readonly record: DataRecordItem;
+  readonly fields: CollectionFieldDefinition[];
+  readonly rawJsonMode: boolean;
+  readonly onEdit: () => void;
+  readonly onDelete: () => void;
 }) {
   return (
-    <View style={[styles.recordCard, cardShadow]}>
-      <View style={styles.recordHeaderRow}>
-        <Text variant="labelSmall" style={styles.recordTimestamp}>
-          {new Date(record.createdAt).toLocaleString()}
-        </Text>
-        <View style={styles.recordActions}>
-          <IconButton
-            icon="pencil-outline"
-            size={18}
-            iconColor={palette.violetLight}
-            onPress={onEdit}
-            accessibilityLabel="Edit record"
-          />
-          <IconButton
-            icon="trash-can-outline"
-            size={18}
-            iconColor={palette.rose}
-            onPress={onDelete}
-            accessibilityLabel="Delete record"
-          />
-        </View>
-      </View>
+    <Card className="rounded-2xl bg-card border border-border p-4">
+      <VStack space="sm">
+        <HStack className="items-center justify-between">
+          <HStack space="sm" className="items-center">
+            <Badge variant="outline" className="rounded-md border-border bg-background">
+              <BadgeText className="text-primary font-mono normal-case">
+                {record.id.slice(0, 8)}
+              </BadgeText>
+            </Badge>
+            <Text size="xs" className="text-muted-foreground">
+              {new Date(record.createdAt).toLocaleString()}
+            </Text>
+          </HStack>
 
-      <View style={styles.recordGrid}>
-        {fields.map((field) => (
-          <View key={field.key} style={styles.recordRow}>
-            <Text variant="labelMedium" style={styles.recordKey}>
-              {field.key}
+          <HStack space="xs">
+            <Button
+              size="icon"
+              variant="ghost"
+              onPress={onEdit}
+              accessibilityLabel="Edit record"
+            >
+              <ButtonIcon as={Pencil} className="text-primary" />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              onPress={onDelete}
+              accessibilityLabel="Delete record"
+            >
+              <ButtonIcon as={Trash2} className="text-destructive" />
+            </Button>
+          </HStack>
+        </HStack>
+
+        <Divider className="bg-border" />
+
+        {rawJsonMode ? (
+          <Box className="rounded-xl bg-background border border-border p-3">
+            <Text size="xs" className="text-info font-mono">
+              {JSON.stringify(record.data, null, 2)}
             </Text>
-            <Text variant="bodySmall" style={styles.recordValue} numberOfLines={2}>
-              {formatCellValue(record.data[field.key])}
-            </Text>
-          </View>
-        ))}
-      </View>
-    </View>
+          </Box>
+        ) : (
+          <VStack space="xs">
+            {fields.map((field) => {
+              const val = record.data[field.key];
+              const isNull = val === null || val === undefined;
+              return (
+                <HStack
+                  key={field.key}
+                  space="md"
+                  className="items-center justify-between py-1"
+                >
+                  <Text size="xs" className="text-muted-foreground font-mono">
+                    {field.key}
+                  </Text>
+                  <Text
+                    size="xs"
+                    bold={!isNull}
+                    italic={isNull}
+                    isTruncated
+                    className={
+                      isNull
+                        ? 'text-muted-foreground font-mono flex-1 text-right'
+                        : 'text-foreground font-mono flex-1 text-right'
+                    }
+                  >
+                    {formatCellValue(val)}
+                  </Text>
+                </HStack>
+              );
+            })}
+          </VStack>
+        )}
+      </VStack>
+    </Card>
   );
 }
 
@@ -123,6 +197,8 @@ export default function CollectionDetailScreen() {
   const collectionId = typeof id === 'string' ? id : '';
 
   const [page, setPage] = useState(1);
+  const [rawJsonMode, setRawJsonMode] = useState(false);
+
   const {
     data: collection,
     isLoading: loadingCollection,
@@ -140,7 +216,9 @@ export default function CollectionDetailScreen() {
   const importMutation = useImportRecords(collectionId);
 
   const [confirmDeleteCollection, setConfirmDeleteCollection] = useState(false);
-  const [recordIdPendingDelete, setRecordIdPendingDelete] = useState<string | null>(null);
+  const [recordIdPendingDelete, setRecordIdPendingDelete] = useState<string | null>(
+    null,
+  );
 
   const [importVisible, setImportVisible] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
@@ -149,6 +227,7 @@ export default function CollectionDetailScreen() {
   const [exportVisible, setExportVisible] = useState(false);
   const [exportJsonText, setExportJsonText] = useState('');
   const [exportLoading, setExportLoading] = useState(false);
+  const [copiedExport, setCopiedExport] = useState(false);
 
   const sampleJson = useMemo(
     () => (collection ? buildImportSample(collection.fields) : '[]'),
@@ -185,7 +264,9 @@ export default function CollectionDetailScreen() {
     }
 
     try {
-      await importMutation.mutateAsync(candidateArray as Array<Record<string, unknown>>);
+      await importMutation.mutateAsync(
+        candidateArray as Array<Record<string, unknown>>,
+      );
       setImportVisible(false);
     } catch (err) {
       if (err instanceof MobileApiError) {
@@ -202,6 +283,7 @@ export default function CollectionDetailScreen() {
   const handleOpenExport = async () => {
     setExportLoading(true);
     setExportVisible(true);
+    setCopiedExport(false);
     try {
       const bundle = await recordsApi.exportJson(collectionId);
       setExportJsonText(JSON.stringify(bundle, null, 2));
@@ -214,14 +296,21 @@ export default function CollectionDetailScreen() {
     }
   };
 
-  const handleShareExport = async () => {
-    if (!exportJsonText) {
-      return;
+  const handleCopyExport = async () => {
+    if (
+      Platform.OS === 'web' &&
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard
+    ) {
+      await navigator.clipboard.writeText(exportJsonText);
+      setCopiedExport(true);
+      setTimeout(() => setCopiedExport(false), 2000);
+    } else {
+      await Share.share({
+        title: `${collection?.name ?? 'collection'}-export.json`,
+        message: exportJsonText,
+      });
     }
-    await Share.share({
-      title: `${collection?.name ?? 'collection'}-export.json`,
-      message: exportJsonText,
-    });
   };
 
   const handleDeleteCollection = async () => {
@@ -247,8 +336,8 @@ export default function CollectionDetailScreen() {
 
   if (loadingCollection || !collection) {
     return (
-      <SafeAreaView style={styles.centeredScreen}>
-        <ActivityIndicator animating color={palette.violetPrimary} />
+      <SafeAreaView className="flex-1 bg-background items-center justify-center">
+        <Spinner size="large" className="text-primary" />
       </SafeAreaView>
     );
   }
@@ -257,40 +346,55 @@ export default function CollectionDetailScreen() {
   const meta = recordsPage?.meta;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.topBar}>
-        <IconButton
-          icon="arrow-left"
-          iconColor={palette.textPrimary}
-          onPress={() => router.back()}
-          accessibilityLabel="Back to collections"
-        />
-        <View style={styles.topTitleCol}>
-          <Text variant="titleLarge" style={styles.topTitle} numberOfLines={1}>
-            {collection.name}
-          </Text>
-          {collection.description ? (
-            <Text variant="bodySmall" style={styles.topSubtitle} numberOfLines={1}>
-              {collection.description}
-            </Text>
-          ) : null}
-        </View>
-        <IconButton
-          icon="cog-outline"
-          iconColor={palette.violetLight}
-          onPress={() => router.push(`/collections/editor?id=${collection.id}`)}
-          accessibilityLabel="Edit collection schema"
-        />
-        <IconButton
-          icon="delete-outline"
-          iconColor={palette.rose}
-          onPress={() => setConfirmDeleteCollection(true)}
-          accessibilityLabel="Delete collection"
-        />
-      </View>
+    <SafeAreaView className="flex-1 bg-background">
+      <ResponsiveContainer className="px-5 pt-3 pb-2">
+        <HStack space="md" className="items-center justify-between">
+          <HStack space="md" className="items-center flex-1 pr-2">
+            <Button
+              size="icon"
+              variant="outline"
+              className="rounded-xl"
+              onPress={() => router.back()}
+              accessibilityLabel="Back to collections"
+            >
+              <ButtonIcon as={ArrowLeftIcon} />
+            </Button>
+            <VStack className="flex-1">
+              <Text size="xs" bold className="text-primary font-mono">
+                COLLECTION VAULT
+              </Text>
+              <Heading size="xl" bold isTruncated className="text-foreground">
+                {collection.name}
+              </Heading>
+            </VStack>
+          </HStack>
+
+          <HStack space="xs">
+            <Button
+              size="icon"
+              variant="secondary"
+              className="rounded-xl"
+              onPress={() => router.push(`/collections/editor?id=${collection.id}`)}
+              accessibilityLabel="Edit collection schema"
+            >
+              <ButtonIcon as={Settings2} />
+            </Button>
+            <Button
+              size="icon"
+              variant="outline"
+              className="rounded-xl border-destructive/40"
+              onPress={() => setConfirmDeleteCollection(true)}
+              accessibilityLabel="Delete collection"
+            >
+              <ButtonIcon as={Trash2} className="text-destructive" />
+            </Button>
+          </HStack>
+        </HStack>
+      </ResponsiveContainer>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        className="flex-1"
+        contentContainerClassName="px-5 py-4 pb-12"
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -298,476 +402,351 @@ export default function CollectionDetailScreen() {
               void refetchCollection();
               void refetchRecords();
             }}
-            tintColor={palette.violetPrimary}
-            colors={[palette.violetPrimary]}
-            progressBackgroundColor={palette.bgSurface}
           />
         }
       >
-        <FadeInView style={[styles.schemaBanner, cardShadow]}>
-          <View style={styles.schemaBannerHeader}>
-            <Text variant="labelLarge" style={styles.schemaBannerTitle}>
-              SCHEMA ({collection.fields.length} FIELDS)
-            </Text>
-            <View style={styles.ioButtonsRow}>
-              <Button
-                mode="outlined"
-                compact
-                icon="import"
-                onPress={openImportModal}
-                style={styles.ioButton}
-              >
-                Import JSON
-              </Button>
-              <Button
-                mode="outlined"
-                compact
-                icon="export"
-                onPress={() => void handleOpenExport()}
-                style={styles.ioButton}
-              >
-                Export JSON
-              </Button>
-            </View>
-          </View>
+        <ResponsiveContainer>
+          <VStack space="lg">
+            {/* Schema Hero Card */}
+            <Card className="rounded-2xl bg-card border border-primary/30 p-5">
+              <VStack space="md">
+                {collection.description ? (
+                  <Text size="sm" className="text-muted-foreground">
+                    {collection.description}
+                  </Text>
+                ) : null}
 
-          <View style={styles.schemaPillsWrap}>
-            {collection.fields.map((f) => (
-              <View key={f.key} style={styles.schemaPill}>
-                <Text variant="labelSmall" style={styles.schemaPillKey}>
-                  {f.key}
-                </Text>
-                <Text variant="labelSmall" style={styles.schemaPillType}>
-                  {' '}
-                  · {f.type}
-                  {f.required ? ' · req' : ''}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </FadeInView>
+                <HStack space="xs" className="flex-wrap">
+                  {collection.fields.map((f) => (
+                    <FieldTypeBadge key={f.key} field={f} />
+                  ))}
+                </HStack>
 
-        <View style={styles.recordsSectionHeader}>
-          <Text variant="titleMedium" style={styles.recordsTitle}>
-            Records ({meta?.total ?? collection.recordsCount})
-          </Text>
-          {meta && meta.totalPages > 1 ? (
-            <View style={styles.paginationRow}>
-              <IconButton
-                icon="chevron-left"
-                size={18}
-                disabled={page <= 1}
-                onPress={() => setPage((p) => Math.max(1, p - 1))}
-              />
-              <Text variant="labelMedium" style={styles.pageLabel}>
-                {meta.page} / {meta.totalPages}
-              </Text>
-              <IconButton
-                icon="chevron-right"
-                size={18}
-                disabled={page >= meta.totalPages}
-                onPress={() => setPage((p) => p + 1)}
-              />
-            </View>
-          ) : null}
-        </View>
+                <Divider className="bg-border" />
 
-        {loadingRecords ? (
-          <View style={styles.loadingRecordsBox}>
-            <ActivityIndicator animating color={palette.violetPrimary} />
-          </View>
-        ) : records.length === 0 ? (
-          <View style={[styles.emptyRecordsCard, cardShadow]}>
-            <MaterialCommunityIcons
-              name="playlist-plus"
-              size={32}
-              color={palette.violetLight}
-            />
-            <Text variant="titleSmall" style={styles.emptyRecordsTitle}>
-              No records in {collection.name}
-            </Text>
-            <Text variant="bodySmall" style={styles.emptyRecordsSub}>
-              Add a record manually or bulk import a JSON array validated against your
-              schema.
-            </Text>
-          </View>
-        ) : (
-          <View style={styles.recordsList}>
-            {records.map((rec) => (
-              <RecordCard
-                key={rec.id}
-                record={rec}
-                fields={collection.fields}
-                onEdit={() =>
-                  router.push(
-                    `/collections/${collection.id}/record-editor?recordId=${rec.id}`,
-                  )
-                }
-                onDelete={() => setRecordIdPendingDelete(rec.id)}
-              />
-            ))}
-          </View>
-        )}
+                <HStack space="sm" className="flex-wrap">
+                  <Button
+                    size="default"
+                    onPress={() =>
+                      router.push(`/collections/${collection.id}/record-editor`)
+                    }
+                  >
+                    <ButtonIcon as={AddIcon} />
+                    <ButtonText className="font-bold">Add Record</ButtonText>
+                  </Button>
+                  <Button
+                    size="default"
+                    variant="secondary"
+                    onPress={openImportModal}
+                  >
+                    <ButtonIcon as={Upload} />
+                    <ButtonText>Import JSON</ButtonText>
+                  </Button>
+                  <Button
+                    size="default"
+                    variant="outline"
+                    onPress={() => void handleOpenExport()}
+                  >
+                    <ButtonIcon as={Download} />
+                    <ButtonText>Export JSON</ButtonText>
+                  </Button>
+                </HStack>
+              </VStack>
+            </Card>
+
+            {/* Documents Section Header with Interactive View Switcher */}
+            <HStack className="items-center justify-between flex-wrap gap-2">
+              <Heading size="md" bold className="text-foreground">
+                Documents ({meta?.total ?? collection.recordsCount})
+              </Heading>
+
+              <HStack space="xs" className="items-center">
+                <Button
+                  size="sm"
+                  variant={!rawJsonMode ? 'default' : 'outline'}
+                  onPress={() => setRawJsonMode(false)}
+                >
+                  <ButtonIcon as={LayoutList} />
+                  <ButtonText>Fields</ButtonText>
+                </Button>
+                <Button
+                  size="sm"
+                  variant={rawJsonMode ? 'default' : 'outline'}
+                  onPress={() => setRawJsonMode(true)}
+                >
+                  <ButtonIcon as={Braces} />
+                  <ButtonText>Raw JSONB</ButtonText>
+                </Button>
+
+                {meta && meta.totalPages > 1 ? (
+                  <HStack space="xs" className="items-center pl-2">
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      disabled={page <= 1}
+                      onPress={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      <ButtonIcon as={ChevronLeftIcon} />
+                    </Button>
+                    <Text size="xs" className="text-muted-foreground font-mono">
+                      {meta.page}/{meta.totalPages}
+                    </Text>
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      disabled={page >= meta.totalPages}
+                      onPress={() => setPage((p) => p + 1)}
+                    >
+                      <ButtonIcon as={ChevronRightIcon} />
+                    </Button>
+                  </HStack>
+                ) : null}
+              </HStack>
+            </HStack>
+
+            {loadingRecords ? (
+              <VStack className="items-center py-10">
+                <Spinner size="large" className="text-primary" />
+              </VStack>
+            ) : records.length === 0 ? (
+              <Card className="rounded-2xl bg-card border border-border p-8 items-center">
+                <VStack space="md" className="items-center max-w-sm">
+                  <Box className="h-14 w-14 rounded-2xl bg-primary/15 border border-primary/40 items-center justify-center">
+                    <Icon as={FileJson2} size="xl" className="text-primary" />
+                  </Box>
+                  <Heading size="md" bold className="text-foreground">
+                    No documents in {collection.name}
+                  </Heading>
+                  <Text size="xs" className="text-muted-foreground text-center">
+                    Insert a validated document manually or bulk import a JSON array
+                    matching your schema.
+                  </Text>
+                  <Button
+                    size="default"
+                    onPress={() =>
+                      router.push(`/collections/${collection.id}/record-editor`)
+                    }
+                  >
+                    <ButtonIcon as={AddIcon} />
+                    <ButtonText className="font-bold">Insert First Document</ButtonText>
+                  </Button>
+                </VStack>
+              </Card>
+            ) : (
+              <VStack space="md">
+                {records.map((rec) => (
+                  <RecordCard
+                    key={rec.id}
+                    record={rec}
+                    fields={collection.fields}
+                    rawJsonMode={rawJsonMode}
+                    onEdit={() =>
+                      router.push(
+                        `/collections/${collection.id}/record-editor?recordId=${rec.id}`,
+                      )
+                    }
+                    onDelete={() => setRecordIdPendingDelete(rec.id)}
+                  />
+                ))}
+              </VStack>
+            )}
+          </VStack>
+        </ResponsiveContainer>
       </ScrollView>
 
-      <FAB
-        icon="plus"
-        label="Add Record"
-        onPress={() => router.push(`/collections/${collection.id}/record-editor`)}
-        style={styles.fab}
-        color="#FFFFFF"
-        accessibilityLabel="Add new record"
-      />
-
-      <Portal>
-        <Dialog
-          visible={confirmDeleteCollection}
-          onDismiss={() => setConfirmDeleteCollection(false)}
-          style={styles.dialog}
-        >
-          <Dialog.Title style={styles.dialogTitle}>Delete Collection?</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium" style={styles.dialogBody}>
-              Deleting {collection.name} permanently deletes all its records and custom
-              endpoints.
+      {/* Delete Collection Modal */}
+      <Modal
+        isOpen={confirmDeleteCollection}
+        onClose={() => setConfirmDeleteCollection(false)}
+        size="sm"
+      >
+        <ModalBackdrop />
+        <ModalContent>
+          <ModalHeader>
+            <Heading size="lg" bold className="text-foreground">
+              Delete Collection?
+            </Heading>
+            <ModalCloseButton>
+              <Icon as={CloseIcon} size="sm" className="text-muted-foreground" />
+            </ModalCloseButton>
+          </ModalHeader>
+          <ModalBody>
+            <Text size="sm" className="text-muted-foreground">
+              Deleting {collection.name} permanently deletes all its records and
+              custom endpoints.
             </Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setConfirmDeleteCollection(false)}>Cancel</Button>
+          </ModalBody>
+          <ModalFooter>
             <Button
-              textColor={palette.rose}
-              loading={deleteCollectionMutation.isPending}
+              variant="outline"
+              onPress={() => setConfirmDeleteCollection(false)}
+            >
+              <ButtonText>Cancel</ButtonText>
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deleteCollectionMutation.isPending}
               onPress={() => void handleDeleteCollection()}
             >
-              Delete
+              {deleteCollectionMutation.isPending ? <ButtonSpinner /> : null}
+              <ButtonText>Delete</ButtonText>
             </Button>
-          </Dialog.Actions>
-        </Dialog>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
 
-        <Dialog
-          visible={Boolean(recordIdPendingDelete)}
-          onDismiss={() => setRecordIdPendingDelete(null)}
-          style={styles.dialog}
-        >
-          <Dialog.Title style={styles.dialogTitle}>Delete Record?</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium" style={styles.dialogBody}>
-              This record will be permanently removed from {collection.name}.
+      {/* Delete Record Modal */}
+      <Modal
+        isOpen={Boolean(recordIdPendingDelete)}
+        onClose={() => setRecordIdPendingDelete(null)}
+        size="sm"
+      >
+        <ModalBackdrop />
+        <ModalContent>
+          <ModalHeader>
+            <Heading size="lg" bold className="text-foreground">
+              Delete Document?
+            </Heading>
+            <ModalCloseButton>
+              <Icon as={CloseIcon} size="sm" className="text-muted-foreground" />
+            </ModalCloseButton>
+          </ModalHeader>
+          <ModalBody>
+            <Text size="sm" className="text-muted-foreground">
+              This document will be permanently removed from {collection.name}.
             </Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setRecordIdPendingDelete(null)}>Cancel</Button>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="outline" onPress={() => setRecordIdPendingDelete(null)}>
+              <ButtonText>Cancel</ButtonText>
+            </Button>
             <Button
-              textColor={palette.rose}
-              loading={deleteRecordMutation.isPending}
+              variant="destructive"
+              disabled={deleteRecordMutation.isPending}
               onPress={() => void handleConfirmDeleteRecord()}
             >
-              Delete
+              {deleteRecordMutation.isPending ? <ButtonSpinner /> : null}
+              <ButtonText>Delete</ButtonText>
             </Button>
-          </Dialog.Actions>
-        </Dialog>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
 
-        <Modal
-          visible={importVisible}
-          onDismiss={() => setImportVisible(false)}
-          contentContainerStyle={styles.modalCard}
-        >
-          <Text variant="titleMedium" style={styles.dialogTitle}>
-            Import JSON Records
-          </Text>
-          <Text variant="bodySmall" style={styles.modalHint}>
-            Paste a JSON array of objects matching {collection.name}&apos;s schema:
-          </Text>
-          {importError ? (
-            <Text variant="bodySmall" style={styles.importErrorText}>
-              {importError}
-            </Text>
-          ) : null}
-          <TextInput
-            mode="outlined"
-            multiline
-            numberOfLines={8}
-            value={importJsonText}
-            onChangeText={setImportJsonText}
-            style={styles.codeInput}
-            outlineStyle={styles.codeOutline}
-          />
-          <View style={styles.modalActions}>
-            <Button onPress={() => setImportVisible(false)}>Cancel</Button>
+      {/* Bulk JSON Import Modal */}
+      <Modal
+        isOpen={importVisible}
+        onClose={() => setImportVisible(false)}
+        size="lg"
+      >
+        <ModalBackdrop />
+        <ModalContent>
+          <ModalHeader>
+            <Heading size="lg" bold className="text-foreground">
+              Import JSON Documents
+            </Heading>
+            <ModalCloseButton>
+              <Icon as={CloseIcon} size="sm" className="text-muted-foreground" />
+            </ModalCloseButton>
+          </ModalHeader>
+          <ModalBody>
+            <VStack space="md">
+              <Text size="xs" className="text-muted-foreground">
+                Paste a JSON array matching {collection.name}&apos;s schema:
+              </Text>
+              {importError ? (
+                <Alert
+                  variant="destructive"
+                  className="rounded-xl border-destructive/50 bg-destructive/10"
+                >
+                  <AlertIcon as={AlertCircleIcon} className="text-destructive" />
+                  <AlertText className="text-destructive flex-1">
+                    {importError}
+                  </AlertText>
+                </Alert>
+              ) : null}
+              <Textarea className="rounded-xl bg-background h-48">
+                <TextareaInput
+                  value={importJsonText}
+                  onChangeText={setImportJsonText}
+                  className="font-mono text-xs"
+                />
+              </Textarea>
+            </VStack>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="outline" onPress={() => setImportVisible(false)}>
+              <ButtonText>Cancel</ButtonText>
+            </Button>
             <Button
-              mode="contained"
-              loading={importMutation.isPending}
+              disabled={importMutation.isPending}
               onPress={() => void handleRunImport()}
             >
-              Validate & Import
+              {importMutation.isPending ? <ButtonSpinner /> : null}
+              <ButtonText className="font-bold">Validate & Import</ButtonText>
             </Button>
-          </View>
-        </Modal>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
 
-        <Modal
-          visible={exportVisible}
-          onDismiss={() => setExportVisible(false)}
-          contentContainerStyle={styles.modalCard}
-        >
-          <Text variant="titleMedium" style={styles.dialogTitle}>
-            Export Collection JSON
-          </Text>
-          {exportLoading ? (
-            <ActivityIndicator
-              animating
-              color={palette.violetPrimary}
-              style={styles.modalSpinner}
-            />
-          ) : (
-            <ScrollView style={styles.exportScroll}>
-              <Text selectable style={styles.exportCodeText}>
-                {exportJsonText}
-              </Text>
-            </ScrollView>
-          )}
-          <View style={styles.modalActions}>
-            <Button onPress={() => setExportVisible(false)}>Close</Button>
-            <Button
-              mode="contained"
-              icon="share-variant"
-              disabled={exportLoading}
-              onPress={() => void handleShareExport()}
-            >
-              Share / Save JSON
+      {/* JSON Export Modal */}
+      <Modal
+        isOpen={exportVisible}
+        onClose={() => setExportVisible(false)}
+        size="lg"
+      >
+        <ModalBackdrop />
+        <ModalContent>
+          <ModalHeader>
+            <Heading size="lg" bold className="text-foreground">
+              Portable JSON Export
+            </Heading>
+            <ModalCloseButton>
+              <Icon as={CloseIcon} size="sm" className="text-muted-foreground" />
+            </ModalCloseButton>
+          </ModalHeader>
+          <ModalBody>
+            {exportLoading ? (
+              <VStack className="items-center py-8">
+                <Spinner size="large" className="text-primary" />
+              </VStack>
+            ) : (
+              <Box className="rounded-xl bg-background border border-border p-4 max-h-64">
+                <ScrollView>
+                  <Text selectable size="xs" className="text-info font-mono">
+                    {exportJsonText}
+                  </Text>
+                </ScrollView>
+              </Box>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="outline" onPress={() => setExportVisible(false)}>
+              <ButtonText>Close</ButtonText>
             </Button>
-          </View>
-        </Modal>
-      </Portal>
+            <Button
+              disabled={exportLoading}
+              onPress={() => void handleCopyExport()}
+            >
+              <ButtonIcon
+                as={
+                  copiedExport
+                    ? CheckIcon
+                    : Platform.OS === 'web'
+                      ? CopyIcon
+                      : Share2
+                }
+              />
+              <ButtonText className="font-bold">
+                {copiedExport
+                  ? 'Copied JSON!'
+                  : Platform.OS === 'web'
+                    ? 'Copy JSON'
+                    : 'Share JSON'}
+              </ButtonText>
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: palette.bgCanvas,
-  },
-  centeredScreen: {
-    flex: 1,
-    backgroundColor: palette.bgCanvas,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
-  topTitleCol: {
-    flex: 1,
-  },
-  topTitle: {
-    color: palette.textPrimary,
-    fontWeight: '800',
-  },
-  topSubtitle: {
-    color: palette.textSecondary,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 100,
-  },
-  schemaBanner: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    padding: 16,
-    gap: 12,
-  },
-  schemaBannerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  schemaBannerTitle: {
-    color: palette.violetLight,
-    letterSpacing: 0.8,
-    fontWeight: '700',
-  },
-  ioButtonsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  ioButton: {
-    borderColor: palette.borderSubtle,
-    borderRadius: 10,
-  },
-  schemaPillsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  schemaPill: {
-    flexDirection: 'row',
-    backgroundColor: palette.bgElevated,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-  },
-  schemaPillKey: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-  },
-  schemaPillType: {
-    color: palette.cyanAccent,
-  },
-  recordsSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 20,
-    marginBottom: 10,
-  },
-  recordsTitle: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-  },
-  paginationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  pageLabel: {
-    color: palette.textSecondary,
-  },
-  loadingRecordsBox: {
-    paddingVertical: 36,
-    alignItems: 'center',
-  },
-  emptyRecordsCard: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    padding: 26,
-    alignItems: 'center',
-    gap: 8,
-  },
-  emptyRecordsTitle: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-  },
-  emptyRecordsSub: {
-    color: palette.textSecondary,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  recordsList: {
-    gap: 12,
-  },
-  recordCard: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-    paddingTop: 4,
-  },
-  recordHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.borderSubtle,
-    marginBottom: 10,
-  },
-  recordTimestamp: {
-    color: palette.textMuted,
-  },
-  recordActions: {
-    flexDirection: 'row',
-  },
-  recordGrid: {
-    gap: 6,
-  },
-  recordRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  recordKey: {
-    color: palette.textSecondary,
-    minWidth: 90,
-  },
-  recordValue: {
-    color: palette.textPrimary,
-    flex: 1,
-    textAlign: 'right',
-    fontWeight: '600',
-  },
-  fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 20,
-    backgroundColor: palette.violetPrimary,
-    borderRadius: 16,
-  },
-  dialog: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 20,
-  },
-  dialogTitle: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-  },
-  dialogBody: {
-    color: palette.textSecondary,
-  },
-  modalCard: {
-    backgroundColor: palette.bgSurface,
-    marginHorizontal: 18,
-    padding: 20,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    gap: 12,
-    maxHeight: '82%',
-  },
-  modalHint: {
-    color: palette.textSecondary,
-  },
-  importErrorText: {
-    color: palette.rose,
-  },
-  codeInput: {
-    backgroundColor: palette.bgCanvas,
-    fontFamily: 'monospace',
-    fontSize: 12,
-    maxHeight: 220,
-  },
-  codeOutline: {
-    borderRadius: 12,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-    marginTop: 4,
-  },
-  modalSpinner: {
-    marginVertical: 24,
-  },
-  exportScroll: {
-    backgroundColor: palette.bgCanvas,
-    borderRadius: 12,
-    padding: 12,
-    maxHeight: 260,
-  },
-  exportCodeText: {
-    color: palette.cyanAccent,
-    fontFamily: 'monospace',
-    fontSize: 12,
-  },
-});

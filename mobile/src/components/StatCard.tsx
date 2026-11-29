@@ -1,79 +1,105 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Text, TouchableRipple } from 'react-native-paper';
-import { cardShadow, palette } from '@/theme/theme';
+import { ArrowUpRight } from 'lucide-react-native';
+import { Box } from '@/components/ui/box';
+import { Card } from '@/components/ui/card';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import { Icon } from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
+
+export type StatTone = 'primary' | 'info' | 'success' | 'warning';
+
+const TONE_STYLES: Record<
+  StatTone,
+  {
+    iconWrap: string;
+    iconText: string;
+    bar: string;
+  }
+> = {
+  primary: {
+    iconWrap: 'bg-primary/15 border-primary/40',
+    iconText: 'text-primary',
+    bar: 'bg-primary',
+  },
+  info: {
+    iconWrap: 'bg-info/15 border-info/40',
+    iconText: 'text-info',
+    bar: 'bg-info',
+  },
+  success: {
+    iconWrap: 'bg-success/15 border-success/40',
+    iconText: 'text-success',
+    bar: 'bg-success',
+  },
+  warning: {
+    iconWrap: 'bg-warning/15 border-warning/40',
+    iconText: 'text-warning',
+    bar: 'bg-warning',
+  },
+};
 
 interface StatCardProps {
-  label: string;
-  value: string | number;
-  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-  accentColor: string;
-  accentBg: string;
-  onPress?: () => void;
+  readonly label: string;
+  readonly value: string | number;
+  readonly subtitle: string;
+  readonly icon: React.ElementType;
+  readonly tone?: StatTone;
+  readonly onPress?: () => void;
 }
 
 export function StatCard({
   label,
   value,
+  subtitle,
   icon,
-  accentColor,
-  accentBg,
+  tone = 'primary',
   onPress,
 }: StatCardProps) {
+  const toneCfg = TONE_STYLES[tone];
+
   return (
-    <TouchableRipple
+    <Pressable
       onPress={onPress}
       disabled={!onPress}
-      borderless
-      rippleColor="rgba(139, 92, 246, 0.16)"
       accessibilityRole={onPress ? 'button' : 'summary'}
       accessibilityLabel={`${label}: ${value}`}
-      style={[styles.card, cardShadow]}
+      className="flex-1"
     >
-      <View style={styles.inner}>
-        <View style={[styles.iconBadge, { backgroundColor: accentBg }]}>
-          <MaterialCommunityIcons name={icon} size={22} color={accentColor} />
-        </View>
-        <Text variant="headlineMedium" style={styles.value}>
-          {value}
-        </Text>
-        <Text variant="labelMedium" style={styles.label} numberOfLines={1}>
-          {label}
-        </Text>
-      </View>
-    </TouchableRipple>
+      <Card className="w-full rounded-2xl bg-card border border-border p-4 data-[hover=true]:border-primary/60 data-[active=true]:bg-secondary">
+        <Box className={`h-1 w-10 rounded-full mb-3 ${toneCfg.bar}`} />
+        <VStack space="sm">
+          <HStack className="items-center justify-between">
+            <Box
+              className={`h-10 w-10 rounded-xl border items-center justify-center ${toneCfg.iconWrap}`}
+            >
+              <Icon as={icon} size="md" className={toneCfg.iconText} />
+            </Box>
+            {onPress ? (
+              <Icon
+                as={ArrowUpRight}
+                size="sm"
+                className="text-muted-foreground"
+              />
+            ) : null}
+          </HStack>
+
+          <Heading size="2xl" bold className="text-foreground mt-1">
+            {value}
+          </Heading>
+
+          <VStack space="xs">
+            <Text size="sm" bold isTruncated className="text-foreground">
+              {label}
+            </Text>
+            <Text size="xs" isTruncated className="text-muted-foreground">
+              {subtitle}
+            </Text>
+          </VStack>
+        </VStack>
+      </Card>
+    </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    flex: 1,
-    minWidth: '46%',
-    backgroundColor: palette.bgSurface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-  },
-  inner: {
-    padding: 16,
-    gap: 8,
-  },
-  iconBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  value: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-  },
-  label: {
-    color: palette.textSecondary,
-    letterSpacing: 0.2,
-  },
-});

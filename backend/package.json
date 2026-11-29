@@ -5,21 +5,22 @@
   "description": "HumanAPI Express + TypeScript backend (Management Plane A & Public Data Plane B)",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "tsx watch --env-file=.env src/server.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "jest --runInBand",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:seed": "tsx prisma/seed.ts"
+    "prisma:seed": "tsx prisma/seed.ts",
+    "check:supabase": "tsx scripts/check-supabase.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "6.5.0",
-    "@supabase/supabase-js": "2.49.1",
+    "@supabase/supabase-js": "2.119.2",
     "cors": "2.8.5",
     "dotenv": "16.4.7",
     "express": "4.21.2",

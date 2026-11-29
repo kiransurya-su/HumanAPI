@@ -1,16 +1,20 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
+import { resilientSupabaseFetch } from '../utils/supabase-fetch';
 
 export class StorageService {
   private readonly adminClient: SupabaseClient;
 
   constructor() {
-    this.adminClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    this.adminClient = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
       auth: {
         persistSession: false,
         autoRefreshToken: false,
         detectSessionInUrl: false,
+      },
+      global: {
+        fetch: resilientSupabaseFetch,
       },
     });
   }

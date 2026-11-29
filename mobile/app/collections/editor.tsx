@@ -1,26 +1,54 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+  Braces,
+  CalendarClock,
+  Hash,
+  ToggleLeft,
+  Trash2,
+  Type,
+} from 'lucide-react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { Platform } from 'react-native';
+import { ResponsiveContainer } from '@/components/ResponsiveContainer';
+import { Alert, AlertIcon, AlertText } from '@/components/ui/alert';
+import { Badge, BadgeText } from '@/components/ui/badge';
+import { Box } from '@/components/ui/box';
 import {
-  ActivityIndicator,
   Button,
-  Chip,
-  HelperText,
-  IconButton,
-  Switch,
-  Text,
-  TextInput,
-} from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
+  ButtonIcon,
+  ButtonSpinner,
+  ButtonText,
+} from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Divider } from '@/components/ui/divider';
+import {
+  FormControl,
+  FormControlError,
+  FormControlErrorIcon,
+  FormControlErrorText,
+  FormControlLabel,
+  FormControlLabelText,
+} from '@/components/ui/form-control';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import {
+  AddIcon,
+  AlertCircleIcon,
+  ArrowLeftIcon,
+  CheckIcon,
+  Icon,
+} from '@/components/ui/icon';
+import { Input, InputField } from '@/components/ui/input';
+import { KeyboardAvoidingView } from '@/components/ui/keyboard-avoiding-view';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
+import { Text } from '@/components/ui/text';
+import { Textarea, TextareaInput } from '@/components/ui/textarea';
+import { VStack } from '@/components/ui/vstack';
 import {
   useCollectionDetail,
   useCreateCollection,
@@ -32,7 +60,15 @@ import {
   type CollectionFormValues,
 } from '@/schemas/collection.schemas';
 import { MobileApiError } from '@/services/api-client';
-import { cardShadow, palette } from '@/theme/theme';
+import type { CollectionFieldType } from '@/types/api';
+
+const TYPE_ICONS: Record<CollectionFieldType, React.ElementType> = {
+  string: Type,
+  number: Hash,
+  boolean: ToggleLeft,
+  date: CalendarClock,
+  json: Braces,
+};
 
 export default function CollectionEditorScreen() {
   const router = useRouter();
@@ -56,7 +92,10 @@ export default function CollectionEditorScreen() {
     defaultValues: {
       name: '',
       description: '',
-      fields: [{ key: 'title', type: 'string', required: true }],
+      fields: [
+        { key: 'title', type: 'string', required: true },
+        { key: 'rating', type: 'number', required: false },
+      ],
     },
   });
 
@@ -64,6 +103,33 @@ export default function CollectionEditorScreen() {
     control,
     name: 'fields',
   });
+
+  const watchedFields = useWatch({ control, name: 'fields' });
+
+  const sampleJsonPreview = useMemo(() => {
+    const obj: Record<string, unknown> = {};
+    for (const f of watchedFields ?? []) {
+      const k = f?.key?.trim() || 'field_key';
+      switch (f?.type) {
+        case 'string':
+          obj[k] = 'Sample string';
+          break;
+        case 'number':
+          obj[k] = 4.9;
+          break;
+        case 'boolean':
+          obj[k] = true;
+          break;
+        case 'date':
+          obj[k] = '2026-11-29';
+          break;
+        case 'json':
+          obj[k] = { tag: 'featured' };
+          break;
+      }
+    }
+    return JSON.stringify(obj, null, 2);
+  }, [watchedFields]);
 
   useEffect(() => {
     if (existing) {
@@ -106,375 +172,309 @@ export default function CollectionEditorScreen() {
 
   if (isEditing && loadingExisting) {
     return (
-      <SafeAreaView style={styles.centeredScreen}>
-        <ActivityIndicator animating color={palette.violetPrimary} />
+      <SafeAreaView className="flex-1 bg-background items-center justify-center">
+        <Spinner size="large" className="text-primary" />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <View style={styles.topBar}>
-        <IconButton
-          icon="arrow-left"
-          iconColor={palette.textPrimary}
-          onPress={() => router.back()}
-          accessibilityLabel="Go back"
-        />
-        <Text variant="titleLarge" style={styles.topTitle}>
-          {isEditing ? 'Edit Collection Schema' : 'New Collection'}
-        </Text>
-      </View>
+    <SafeAreaView className="flex-1 bg-background">
+      <ResponsiveContainer className="px-5 pt-3 pb-2">
+        <HStack space="md" className="items-center">
+          <Button
+            size="icon"
+            variant="outline"
+            className="rounded-xl"
+            onPress={() => router.back()}
+            accessibilityLabel="Go back"
+          >
+            <ButtonIcon as={ArrowLeftIcon} />
+          </Button>
+          <VStack>
+            <Text size="xs" bold className="text-primary font-mono">
+              SCHEMA DESIGNER
+            </Text>
+            <Heading size="xl" bold className="text-foreground">
+              {isEditing ? 'Edit Collection Schema' : 'New Collection'}
+            </Heading>
+          </VStack>
+        </HStack>
+      </ResponsiveContainer>
 
       <KeyboardAvoidingView
-        style={styles.flex}
+        className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          className="flex-1"
+          contentContainerClassName="px-5 py-4 pb-12"
           keyboardShouldPersistTaps="handled"
         >
-          {serverError ? (
-            <View style={styles.errorBanner} accessibilityRole="alert">
-              <MaterialCommunityIcons
-                name="alert-circle-outline"
-                size={18}
-                color={palette.rose}
-              />
-              <Text variant="bodySmall" style={styles.errorText}>
-                {serverError}
-              </Text>
-            </View>
-          ) : null}
+          <ResponsiveContainer>
+            <VStack space="lg">
+              {serverError ? (
+                <Alert
+                  variant="destructive"
+                  className="rounded-xl border-destructive/50 bg-destructive/10"
+                >
+                  <AlertIcon as={AlertCircleIcon} className="text-destructive" />
+                  <AlertText className="text-destructive flex-1">
+                    {serverError}
+                  </AlertText>
+                </Alert>
+              ) : null}
 
-          <View style={[styles.card, cardShadow]}>
-            <Text variant="titleSmall" style={styles.sectionTitle}>
-              Collection Metadata
-            </Text>
+              <Card className="rounded-2xl bg-card border border-border p-5">
+                <VStack space="md">
+                  <Heading size="md" bold className="text-foreground">
+                    Collection Identity
+                  </Heading>
 
-            <Controller
-              control={control}
-              name="name"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <View>
-                  <TextInput
-                    mode="outlined"
-                    label="Collection name"
-                    placeholder="Reading List"
-                    accessibilityLabel="Collection name"
-                    value={value}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    error={Boolean(errors.name)}
-                    outlineStyle={styles.inputOutline}
-                    style={styles.input}
+                  <Controller
+                    control={control}
+                    name="name"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <FormControl isInvalid={Boolean(errors.name)}>
+                        <FormControlLabel>
+                          <FormControlLabelText>Collection name</FormControlLabelText>
+                        </FormControlLabel>
+                        <Input className="h-12 rounded-xl bg-background">
+                          <InputField
+                            placeholder="Reading List"
+                            accessibilityLabel="Collection name"
+                            value={value}
+                            onBlur={onBlur}
+                            onChangeText={onChange}
+                          />
+                        </Input>
+                        {errors.name ? (
+                          <FormControlError>
+                            <FormControlErrorIcon as={AlertCircleIcon} />
+                            <FormControlErrorText>
+                              {errors.name.message}
+                            </FormControlErrorText>
+                          </FormControlError>
+                        ) : null}
+                      </FormControl>
+                    )}
                   />
-                  {errors.name ? (
-                    <HelperText type="error" visible>
-                      {errors.name.message}
-                    </HelperText>
-                  ) : null}
-                </View>
-              )}
-            />
 
-            <Controller
-              control={control}
-              name="description"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <View style={styles.fieldGap}>
-                  <TextInput
-                    mode="outlined"
-                    label="Description (optional)"
-                    placeholder="Books read and rated throughout the year"
-                    accessibilityLabel="Collection description"
-                    multiline
-                    numberOfLines={2}
-                    value={value ?? ''}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    error={Boolean(errors.description)}
-                    outlineStyle={styles.inputOutline}
-                    style={styles.input}
+                  <Controller
+                    control={control}
+                    name="description"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <FormControl isInvalid={Boolean(errors.description)}>
+                        <FormControlLabel>
+                          <FormControlLabelText>
+                            Description (optional)
+                          </FormControlLabelText>
+                        </FormControlLabel>
+                        <Textarea className="rounded-xl bg-background h-20">
+                          <TextareaInput
+                            placeholder="Books read and rated throughout the year"
+                            accessibilityLabel="Collection description"
+                            value={value ?? ''}
+                            onBlur={onBlur}
+                            onChangeText={onChange}
+                          />
+                        </Textarea>
+                        {errors.description ? (
+                          <FormControlError>
+                            <FormControlErrorIcon as={AlertCircleIcon} />
+                            <FormControlErrorText>
+                              {errors.description.message}
+                            </FormControlErrorText>
+                          </FormControlError>
+                        ) : null}
+                      </FormControl>
+                    )}
                   />
-                  {errors.description ? (
-                    <HelperText type="error" visible>
-                      {errors.description.message}
-                    </HelperText>
-                  ) : null}
-                </View>
-              )}
-            />
-          </View>
+                </VStack>
+              </Card>
 
-          <View style={styles.schemaHeaderRow}>
-            <View>
-              <Text variant="titleMedium" style={styles.sectionTitle}>
-                Field Definitions ({fields.length})
-              </Text>
-              <Text variant="bodySmall" style={styles.schemaHint}>
-                Every record write is validated against these types.
-              </Text>
-            </View>
-            <Button
-              mode="contained-tonal"
-              compact
-              icon="plus"
-              onPress={() => append({ key: '', type: 'string', required: false })}
-            >
-              Add Field
-            </Button>
-          </View>
+              <HStack className="items-center justify-between">
+                <VStack>
+                  <Heading size="md" bold className="text-foreground">
+                    Typed Fields ({fields.length})
+                  </Heading>
+                  <Text size="xs" className="text-muted-foreground">
+                    Validated strictly on every write and bulk import
+                  </Text>
+                </VStack>
 
-          {fields.map((item, index) => (
-            <View key={item.id} style={[styles.fieldCard, cardShadow]}>
-              <View style={styles.fieldHeaderRow}>
-                <Text variant="labelLarge" style={styles.fieldIndexLabel}>
-                  Field #{index + 1}
-                </Text>
-                {fields.length > 1 ? (
-                  <IconButton
-                    icon="trash-can-outline"
-                    size={18}
-                    iconColor={palette.rose}
-                    onPress={() => remove(index)}
-                    accessibilityLabel={`Remove field ${index + 1}`}
-                  />
-                ) : null}
-              </View>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onPress={() =>
+                    append({ key: '', type: 'string', required: false })
+                  }
+                >
+                  <ButtonIcon as={AddIcon} />
+                  <ButtonText>Add Field</ButtonText>
+                </Button>
+              </HStack>
 
-              <Controller
-                control={control}
-                name={`fields.${index}.key`}
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <View>
-                    <TextInput
-                      mode="outlined"
-                      label="Field key (e.g. author_name)"
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      value={value}
-                      onBlur={onBlur}
-                      onChangeText={onChange}
-                      error={Boolean(errors.fields?.[index]?.key)}
-                      outlineStyle={styles.inputOutline}
-                      style={styles.input}
-                    />
-                    {errors.fields?.[index]?.key ? (
-                      <HelperText type="error" visible>
-                        {errors.fields[index]?.key?.message}
-                      </HelperText>
-                    ) : null}
-                  </View>
-                )}
-              />
+              <VStack space="md">
+                {fields.map((item, index) => (
+                  <Card
+                    key={item.id}
+                    className="rounded-2xl bg-card border border-border p-5"
+                  >
+                    <VStack space="md">
+                      <HStack className="items-center justify-between">
+                        <Badge className="rounded-md bg-primary/15 border border-primary/40">
+                          <BadgeText className="text-primary font-mono">
+                            FIELD #{index + 1}
+                          </BadgeText>
+                        </Badge>
+                        {fields.length > 1 ? (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onPress={() => remove(index)}
+                            accessibilityLabel={`Remove field ${index + 1}`}
+                          >
+                            <ButtonIcon as={Trash2} className="text-destructive" />
+                          </Button>
+                        ) : null}
+                      </HStack>
 
-              <Text variant="labelMedium" style={styles.typePickerLabel}>
-                Data Type
-              </Text>
-              <Controller
-                control={control}
-                name={`fields.${index}.type`}
-                render={({ field: { onChange, value } }) => (
-                  <View style={styles.typeChipsRow}>
-                    {FIELD_TYPE_OPTIONS.map((typeOption) => {
-                      const selected = value === typeOption;
-                      return (
-                        <Chip
-                          key={typeOption}
-                          selected={selected}
-                          showSelectedCheck={false}
-                          onPress={() => onChange(typeOption)}
-                          style={[
-                            styles.typeChip,
-                            selected && styles.typeChipSelected,
-                          ]}
-                          textStyle={[
-                            styles.typeChipText,
-                            selected && styles.typeChipTextSelected,
-                          ]}
-                        >
-                          {typeOption}
-                        </Chip>
-                      );
-                    })}
-                  </View>
-                )}
-              />
+                      <Controller
+                        control={control}
+                        name={`fields.${index}.key`}
+                        render={({ field: { onChange, onBlur, value } }) => (
+                          <FormControl
+                            isInvalid={Boolean(errors.fields?.[index]?.key)}
+                          >
+                            <FormControlLabel>
+                              <FormControlLabelText>
+                                Field key (letters, numbers, _)
+                              </FormControlLabelText>
+                            </FormControlLabel>
+                            <Input className="h-11 rounded-xl bg-background">
+                              <InputField
+                                placeholder="author_name"
+                                autoCapitalize="none"
+                                autoCorrect={false}
+                                className="font-mono"
+                                value={value}
+                                onBlur={onBlur}
+                                onChangeText={onChange}
+                              />
+                            </Input>
+                            {errors.fields?.[index]?.key ? (
+                              <FormControlError>
+                                <FormControlErrorIcon as={AlertCircleIcon} />
+                                <FormControlErrorText>
+                                  {errors.fields[index]?.key?.message}
+                                </FormControlErrorText>
+                              </FormControlError>
+                            ) : null}
+                          </FormControl>
+                        )}
+                      />
 
-              <Controller
-                control={control}
-                name={`fields.${index}.required`}
-                render={({ field: { onChange, value } }) => (
-                  <View style={styles.requiredRow}>
-                    <Text variant="bodyMedium" style={styles.requiredLabel}>
-                      Required on every record
+                      <VStack space="xs">
+                        <Text size="sm" bold className="text-foreground">
+                          Data Type
+                        </Text>
+                        <Controller
+                          control={control}
+                          name={`fields.${index}.type`}
+                          render={({ field: { onChange, value } }) => (
+                            <HStack space="xs" className="flex-wrap">
+                              {FIELD_TYPE_OPTIONS.map((typeOption) => {
+                                const selected = value === typeOption;
+                                const TypeIcon = TYPE_ICONS[typeOption];
+                                return (
+                                  <Button
+                                    key={typeOption}
+                                    size="sm"
+                                    variant={selected ? 'default' : 'outline'}
+                                    onPress={() => onChange(typeOption)}
+                                  >
+                                    <ButtonIcon as={TypeIcon} />
+                                    <ButtonText className="font-mono">
+                                      {typeOption}
+                                    </ButtonText>
+                                  </Button>
+                                );
+                              })}
+                            </HStack>
+                          )}
+                        />
+                      </VStack>
+
+                      <Divider className="bg-border" />
+
+                      <Controller
+                        control={control}
+                        name={`fields.${index}.required`}
+                        render={({ field: { onChange, value } }) => (
+                          <HStack className="items-center justify-between">
+                            <VStack>
+                              <Text size="sm" bold className="text-foreground">
+                                Required field
+                              </Text>
+                              <Text size="xs" className="text-muted-foreground">
+                                Reject writes missing this key
+                              </Text>
+                            </VStack>
+                            <Switch
+                              value={value}
+                              onValueChange={onChange}
+                              accessibilityLabel={`Field ${index + 1} required`}
+                            />
+                          </HStack>
+                        )}
+                      />
+                    </VStack>
+                  </Card>
+                ))}
+              </VStack>
+
+              {/* Live JSONB Preview */}
+              <Card className="rounded-2xl bg-card border border-border p-4">
+                <VStack space="sm">
+                  <HStack space="xs" className="items-center">
+                    <Icon as={Braces} size="sm" className="text-info" />
+                    <Text size="xs" bold className="text-info font-mono">
+                      LIVE JSONB DOCUMENT PREVIEW
                     </Text>
-                    <Switch
-                      value={value}
-                      onValueChange={onChange}
-                      color={palette.violetPrimary}
-                      accessibilityLabel={`Field ${index + 1} required`}
-                    />
-                  </View>
-                )}
-              />
-            </View>
-          ))}
+                  </HStack>
+                  <Box className="rounded-xl bg-background border border-border p-3.5">
+                    <Text size="xs" className="text-primary font-mono">
+                      {sampleJsonPreview}
+                    </Text>
+                  </Box>
+                </VStack>
+              </Card>
 
-          <Button
-            mode="contained"
-            onPress={handleSubmit(onSubmit)}
-            loading={isSubmitting}
-            disabled={isSubmitting}
-            style={styles.saveButton}
-            contentStyle={styles.saveButtonContent}
-            labelStyle={styles.saveButtonLabel}
-          >
-            {isEditing ? 'Save Schema Changes' : 'Create Collection'}
-          </Button>
+              <Button
+                size="lg"
+                className="w-full rounded-xl h-12"
+                disabled={isSubmitting}
+                onPress={handleSubmit(onSubmit)}
+              >
+                {isSubmitting ? (
+                  <>
+                    <ButtonSpinner />
+                    <ButtonText>Saving schema...</ButtonText>
+                  </>
+                ) : (
+                  <>
+                    <ButtonIcon as={CheckIcon} />
+                    <ButtonText className="font-bold">
+                      {isEditing ? 'Save Schema Changes' : 'Create Collection'}
+                    </ButtonText>
+                  </>
+                )}
+              </Button>
+            </VStack>
+          </ResponsiveContainer>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: palette.bgCanvas,
-  },
-  centeredScreen: {
-    flex: 1,
-    backgroundColor: palette.bgCanvas,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  flex: {
-    flex: 1,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  topTitle: {
-    color: palette.textPrimary,
-    fontWeight: '800',
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-    gap: 14,
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: palette.roseContainer,
-    borderRadius: 12,
-    padding: 12,
-  },
-  errorText: {
-    color: '#FECDD3',
-    flex: 1,
-  },
-  card: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    padding: 18,
-  },
-  sectionTitle: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-    marginBottom: 10,
-  },
-  input: {
-    backgroundColor: palette.bgElevated,
-  },
-  inputOutline: {
-    borderRadius: 12,
-  },
-  fieldGap: {
-    marginTop: 12,
-  },
-  schemaHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-  schemaHint: {
-    color: palette.textSecondary,
-    marginTop: -6,
-  },
-  fieldCard: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    padding: 16,
-  },
-  fieldHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  fieldIndexLabel: {
-    color: palette.violetLight,
-    fontWeight: '700',
-  },
-  typePickerLabel: {
-    color: palette.textSecondary,
-    marginTop: 12,
-    marginBottom: 8,
-  },
-  typeChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  typeChip: {
-    backgroundColor: palette.bgElevated,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-  },
-  typeChipSelected: {
-    backgroundColor: palette.violetContainer,
-    borderColor: palette.violetPrimary,
-  },
-  typeChipText: {
-    color: palette.textSecondary,
-  },
-  typeChipTextSelected: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  requiredRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 14,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: palette.borderSubtle,
-  },
-  requiredLabel: {
-    color: palette.textPrimary,
-  },
-  saveButton: {
-    marginTop: 12,
-    borderRadius: 14,
-  },
-  saveButtonContent: {
-    height: 50,
-  },
-  saveButtonLabel: {
-    fontWeight: '700',
-    fontSize: 15,
-  },
-});

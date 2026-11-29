@@ -1,24 +1,40 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { CalendarClock } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
+import { FieldTypeBadge } from '@/components/FieldTypeBadge';
+import { ResponsiveContainer } from '@/components/ResponsiveContainer';
+import { Alert, AlertIcon, AlertText } from '@/components/ui/alert';
 import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
-import {
-  ActivityIndicator,
   Button,
-  Chip,
-  HelperText,
-  IconButton,
-  Switch,
-  Text,
-  TextInput,
-} from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
+  ButtonIcon,
+  ButtonSpinner,
+  ButtonText,
+} from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  FormControl,
+  FormControlError,
+  FormControlErrorIcon,
+  FormControlErrorText,
+  FormControlLabel,
+} from '@/components/ui/form-control';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import {
+  AlertCircleIcon,
+  ArrowLeftIcon,
+  CheckIcon,
+} from '@/components/ui/icon';
+import { Input, InputField } from '@/components/ui/input';
+import { KeyboardAvoidingView } from '@/components/ui/keyboard-avoiding-view';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
+import { Text } from '@/components/ui/text';
+import { Textarea, TextareaInput } from '@/components/ui/textarea';
+import { VStack } from '@/components/ui/vstack';
 import {
   useCollectionDetail,
   useCreateRecord,
@@ -26,7 +42,6 @@ import {
   useUpdateRecord,
 } from '@/hooks/useCollections';
 import { MobileApiError } from '@/services/api-client';
-import { cardShadow, palette } from '@/theme/theme';
 import type { CollectionFieldDefinition } from '@/types/api';
 
 const ISO_DATE_CHECK =
@@ -117,7 +132,7 @@ export default function RecordEditorScreen() {
         case 'number': {
           const parsedNum = Number(strVal);
           if (!Number.isFinite(parsedNum)) {
-            errors[field.key] = 'Must be a valid number';
+            errors[field.key] = 'Must be a valid finite number';
           } else {
             payload[field.key] = parsedNum;
           }
@@ -125,7 +140,8 @@ export default function RecordEditorScreen() {
         }
         case 'date': {
           if (!ISO_DATE_CHECK.test(strVal) || Number.isNaN(Date.parse(strVal))) {
-            errors[field.key] = 'Use ISO format (e.g. 2026-11-28 or 2026-11-28T10:00:00Z)';
+            errors[field.key] =
+              'Use ISO format (e.g. 2026-11-29 or 2026-11-29T10:00:00Z)';
           } else {
             payload[field.key] = strVal;
           }
@@ -180,8 +196,8 @@ export default function RecordEditorScreen() {
 
   if (loadingCollection || (isEditing && loadingRecord) || !collection) {
     return (
-      <SafeAreaView style={styles.centeredScreen}>
-        <ActivityIndicator animating color={palette.violetPrimary} />
+      <SafeAreaView className="flex-1 bg-background items-center justify-center">
+        <Spinner size="large" className="text-primary" />
       </SafeAreaView>
     );
   }
@@ -189,260 +205,182 @@ export default function RecordEditorScreen() {
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <View style={styles.topBar}>
-        <IconButton
-          icon="arrow-left"
-          iconColor={palette.textPrimary}
-          onPress={() => router.back()}
-          accessibilityLabel="Back"
-        />
-        <View>
-          <Text variant="titleLarge" style={styles.topTitle}>
-            {isEditing ? 'Edit Record' : 'New Record'}
-          </Text>
-          <Text variant="bodySmall" style={styles.topSubtitle}>
-            {collection.name}
-          </Text>
-        </View>
-      </View>
+    <SafeAreaView className="flex-1 bg-background">
+      <ResponsiveContainer className="px-5 pt-3 pb-2">
+        <HStack space="md" className="items-center">
+          <Button
+            size="icon"
+            variant="outline"
+            className="rounded-xl"
+            onPress={() => router.back()}
+            accessibilityLabel="Back"
+          >
+            <ButtonIcon as={ArrowLeftIcon} />
+          </Button>
+          <VStack>
+            <Text size="xs" bold className="text-primary font-mono">
+              {collection.name.toUpperCase()}
+            </Text>
+            <Heading size="xl" bold className="text-foreground">
+              {isEditing ? 'Edit Document' : 'New Document'}
+            </Heading>
+          </VStack>
+        </HStack>
+      </ResponsiveContainer>
 
       <KeyboardAvoidingView
-        style={styles.flex}
+        className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          className="flex-1"
+          contentContainerClassName="px-5 py-4 pb-12"
           keyboardShouldPersistTaps="handled"
         >
-          {serverError ? (
-            <View style={styles.errorBanner} accessibilityRole="alert">
-              <MaterialCommunityIcons
-                name="alert-circle-outline"
-                size={18}
-                color={palette.rose}
-              />
-              <Text variant="bodySmall" style={styles.errorText}>
-                {serverError}
-              </Text>
-            </View>
-          ) : null}
+          <ResponsiveContainer>
+            <VStack space="lg">
+              {serverError ? (
+                <Alert
+                  variant="destructive"
+                  className="rounded-xl border-destructive/50 bg-destructive/10"
+                >
+                  <AlertIcon as={AlertCircleIcon} className="text-destructive" />
+                  <AlertText className="text-destructive flex-1">
+                    {serverError}
+                  </AlertText>
+                </Alert>
+              ) : null}
 
-          <View style={[styles.formCard, cardShadow]}>
-            {collection.fields.map((field) => {
-              const label = `${field.key}${field.required ? ' *' : ''} (${field.type})`;
-              const errMsg = fieldErrors[field.key];
+              <Card className="rounded-2xl bg-card border border-border p-5">
+                <VStack space="lg">
+                  {collection.fields.map((field) => {
+                    const errMsg = fieldErrors[field.key];
 
-              if (field.type === 'boolean') {
-                return (
-                  <View key={field.key} style={styles.booleanFieldBox}>
-                    <View>
-                      <Text variant="bodyLarge" style={styles.boolKeyText}>
-                        {field.key}
-                      </Text>
-                      <Text variant="labelSmall" style={styles.boolTypeHint}>
-                        boolean {field.required ? '· required' : ''}
-                      </Text>
-                    </View>
-                    <Switch
-                      value={Boolean(rawValues[field.key])}
-                      onValueChange={(v) => setFieldValue(field.key, v)}
-                      color={palette.violetPrimary}
-                      accessibilityLabel={field.key}
-                    />
-                  </View>
-                );
-              }
-
-              return (
-                <View key={field.key} style={styles.fieldWrapper}>
-                  <TextInput
-                    mode="outlined"
-                    label={label}
-                    value={typeof rawValues[field.key] === 'string' ? (rawValues[field.key] as string) : ''}
-                    onChangeText={(text) => setFieldValue(field.key, text)}
-                    keyboardType={field.type === 'number' ? 'decimal-pad' : 'default'}
-                    autoCapitalize={
-                      field.type === 'date' || field.type === 'json' ? 'none' : 'sentences'
+                    if (field.type === 'boolean') {
+                      return (
+                        <HStack
+                          key={field.key}
+                          className="items-center justify-between rounded-xl bg-background border border-border p-4"
+                        >
+                          <FieldTypeBadge field={field} />
+                          <Switch
+                            value={Boolean(rawValues[field.key])}
+                            onValueChange={(v) => setFieldValue(field.key, v)}
+                            accessibilityLabel={field.key}
+                          />
+                        </HStack>
+                      );
                     }
-                    multiline={field.type === 'json'}
-                    numberOfLines={field.type === 'json' ? 4 : 1}
-                    placeholder={
-                      field.type === 'date'
-                        ? '2026-11-28'
-                        : field.type === 'json'
-                          ? '{"tag": "value"}'
-                          : undefined
-                    }
-                    error={Boolean(errMsg)}
-                    style={[
-                      styles.input,
-                      field.type === 'json' && styles.jsonInput,
-                    ]}
-                    outlineStyle={styles.inputOutline}
-                  />
 
-                  {field.type === 'date' ? (
-                    <View style={styles.helperChipsRow}>
-                      <Chip
-                        compact
-                        onPress={() =>
-                          setFieldValue(
-                            field.key,
-                            new Date().toISOString().slice(0, 10),
-                          )
-                        }
-                        style={styles.quickChip}
-                        textStyle={styles.quickChipText}
-                      >
-                        Today
-                      </Chip>
-                      <Chip
-                        compact
-                        onPress={() =>
-                          setFieldValue(field.key, new Date().toISOString())
-                        }
-                        style={styles.quickChip}
-                        textStyle={styles.quickChipText}
-                      >
-                        Now (UTC)
-                      </Chip>
-                    </View>
-                  ) : null}
+                    return (
+                      <FormControl key={field.key} isInvalid={Boolean(errMsg)}>
+                        <FormControlLabel className="mb-2">
+                          <FieldTypeBadge field={field} />
+                        </FormControlLabel>
 
-                  {errMsg ? (
-                    <HelperText type="error" visible>
-                      {errMsg}
-                    </HelperText>
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
+                        {field.type === 'json' ? (
+                          <Textarea className="rounded-xl bg-background h-28">
+                            <TextareaInput
+                              placeholder='{"key": "value"}'
+                              value={
+                                typeof rawValues[field.key] === 'string'
+                                  ? (rawValues[field.key] as string)
+                                  : ''
+                              }
+                              onChangeText={(t) => setFieldValue(field.key, t)}
+                              className="font-mono text-xs"
+                            />
+                          </Textarea>
+                        ) : (
+                          <Input className="h-12 rounded-xl bg-background">
+                            <InputField
+                              placeholder={
+                                field.type === 'date'
+                                  ? '2026-11-29'
+                                  : field.type === 'number'
+                                    ? '0'
+                                    : `Enter ${field.key}...`
+                              }
+                              value={
+                                typeof rawValues[field.key] === 'string'
+                                  ? (rawValues[field.key] as string)
+                                  : ''
+                              }
+                              onChangeText={(t) => setFieldValue(field.key, t)}
+                              keyboardType={
+                                field.type === 'number' ? 'decimal-pad' : 'default'
+                              }
+                              autoCapitalize={
+                                field.type === 'date' ? 'none' : 'sentences'
+                              }
+                              className={field.type === 'date' ? 'font-mono' : ''}
+                            />
+                          </Input>
+                        )}
 
-          <Button
-            mode="contained"
-            onPress={() => void handleSave()}
-            loading={isSaving}
-            disabled={isSaving}
-            style={styles.saveButton}
-            contentStyle={styles.saveContent}
-            labelStyle={styles.saveLabel}
-          >
-            {isEditing ? 'Save Record Changes' : 'Create Record'}
-          </Button>
+                        {field.type === 'date' ? (
+                          <HStack space="xs" className="mt-2">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onPress={() =>
+                                setFieldValue(
+                                  field.key,
+                                  new Date().toISOString().slice(0, 10),
+                                )
+                              }
+                            >
+                              <ButtonIcon as={CalendarClock} />
+                              <ButtonText>Today</ButtonText>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onPress={() =>
+                                setFieldValue(field.key, new Date().toISOString())
+                              }
+                            >
+                              <ButtonText>Now (UTC)</ButtonText>
+                            </Button>
+                          </HStack>
+                        ) : null}
+
+                        {errMsg ? (
+                          <FormControlError>
+                            <FormControlErrorIcon as={AlertCircleIcon} />
+                            <FormControlErrorText>{errMsg}</FormControlErrorText>
+                          </FormControlError>
+                        ) : null}
+                      </FormControl>
+                    );
+                  })}
+                </VStack>
+              </Card>
+
+              <Button
+                size="lg"
+                className="w-full rounded-xl h-12"
+                disabled={isSaving}
+                onPress={() => void handleSave()}
+              >
+                {isSaving ? (
+                  <>
+                    <ButtonSpinner />
+                    <ButtonText>Saving document...</ButtonText>
+                  </>
+                ) : (
+                  <>
+                    <ButtonIcon as={CheckIcon} />
+                    <ButtonText className="font-bold">
+                      {isEditing ? 'Save Document Changes' : 'Insert Document'}
+                    </ButtonText>
+                  </>
+                )}
+              </Button>
+            </VStack>
+          </ResponsiveContainer>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: palette.bgCanvas,
-  },
-  centeredScreen: {
-    flex: 1,
-    backgroundColor: palette.bgCanvas,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  flex: {
-    flex: 1,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  topTitle: {
-    color: palette.textPrimary,
-    fontWeight: '800',
-  },
-  topSubtitle: {
-    color: palette.violetLight,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 40,
-    gap: 16,
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: palette.roseContainer,
-    borderRadius: 12,
-    padding: 12,
-  },
-  errorText: {
-    color: '#FECDD3',
-    flex: 1,
-  },
-  formCard: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    padding: 18,
-    gap: 14,
-  },
-  fieldWrapper: {
-    gap: 4,
-  },
-  input: {
-    backgroundColor: palette.bgElevated,
-  },
-  jsonInput: {
-    fontFamily: 'monospace',
-    fontSize: 13,
-  },
-  inputOutline: {
-    borderRadius: 12,
-  },
-  helperChipsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 4,
-  },
-  quickChip: {
-    backgroundColor: palette.bgElevated,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-  },
-  quickChipText: {
-    color: palette.cyanAccent,
-    fontSize: 11,
-  },
-  booleanFieldBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: palette.bgElevated,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  boolKeyText: {
-    color: palette.textPrimary,
-    fontWeight: '600',
-  },
-  boolTypeHint: {
-    color: palette.textSecondary,
-  },
-  saveButton: {
-    borderRadius: 14,
-  },
-  saveContent: {
-    height: 50,
-  },
-  saveLabel: {
-    fontWeight: '700',
-    fontSize: 15,
-  },
-});

@@ -15,6 +15,7 @@ export const REDACTED_PATHS = [
   'tokenHash',
   'secret',
   'password',
+  'SUPABASE_SECRET_KEY',
   '*.authorization',
   '*.token',
   '*.accessToken',

@@ -1,17 +1,47 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
+import { KeyRound, LogOut, Server, ShieldCheck, User } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Divider, HelperText, Text, TextInput } from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { FadeInView } from '@/components/FadeInView';
+import { Platform } from 'react-native';
+import { ResponsiveContainer } from '@/components/ResponsiveContainer';
+import { Alert, AlertIcon, AlertText } from '@/components/ui/alert';
+import { Avatar, AvatarFallbackText } from '@/components/ui/avatar';
+import { Badge, BadgeText } from '@/components/ui/badge';
+import {
+  Button,
+  ButtonIcon,
+  ButtonSpinner,
+  ButtonText,
+} from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Divider } from '@/components/ui/divider';
+import {
+  FormControl,
+  FormControlError,
+  FormControlErrorIcon,
+  FormControlErrorText,
+  FormControlLabel,
+  FormControlLabelText,
+} from '@/components/ui/form-control';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import {
+  AlertCircleIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  CopyIcon,
+  Icon,
+} from '@/components/ui/icon';
+import { Input, InputField, InputIcon, InputSlot } from '@/components/ui/input';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import { MOBILE_ENV } from '@/config/env';
 import { profileFormSchema, type ProfileFormValues } from '@/schemas/auth.schemas';
 import { authApi, MobileApiError, usersApi } from '@/services/api-client';
 import { useAuthStore } from '@/store/auth.store';
-import { cardShadow, palette } from '@/theme/theme';
 
 export default function ProfileSettingsScreen() {
   const queryClient = useQueryClient();
@@ -20,7 +50,11 @@ export default function ProfileSettingsScreen() {
   const clearAuth = useAuthStore((s) => s.clearAuth);
 
   const [signingOut, setSigningOut] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const {
     control,
@@ -38,13 +72,25 @@ export default function ProfileSettingsScreen() {
     try {
       const updated = await usersApi.updateMe({ displayName: values.displayName });
       await setUserProfile(updated);
-      setFeedback('Profile updated.');
+      setFeedback({ kind: 'success', text: 'Profile updated successfully.' });
     } catch (err) {
-      if (err instanceof MobileApiError) {
-        setFeedback(err.message);
-      } else {
-        setFeedback('Could not update profile.');
-      }
+      setFeedback({
+        kind: 'error',
+        text: err instanceof MobileApiError ? err.message : 'Could not save profile.',
+      });
+    }
+  };
+
+  const handleCopyUserId = async () => {
+    if (
+      user?.id &&
+      Platform.OS === 'web' &&
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard
+    ) {
+      await navigator.clipboard.writeText(user.id);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
     }
   };
 
@@ -62,224 +108,199 @@ export default function ProfileSettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <Text variant="headlineSmall" style={styles.heading}>
-          Profile & Settings
-        </Text>
-        <Text variant="bodyMedium" style={styles.subheading}>
-          Account identity and security boundary status
-        </Text>
-
-        <FadeInView delay={50} style={[styles.card, cardShadow]}>
-          <View style={styles.avatarRow}>
-            <View style={styles.avatarCircle}>
-              <Text variant="titleLarge" style={styles.avatarInitial}>
-                {(user?.displayName || user?.email || 'U').charAt(0).toUpperCase()}
+    <SafeAreaView className="flex-1 bg-background">
+      <ScrollView className="flex-1" contentContainerClassName="px-5 pt-4 pb-12">
+        <ResponsiveContainer>
+          <VStack space="lg">
+            <VStack space="xs">
+              <Text size="xs" bold className="text-primary font-mono">
+                ACCOUNT & TRUST BOUNDARY
               </Text>
-            </View>
-            <View style={styles.identityCol}>
-              <Text variant="titleMedium" style={styles.userName}>
-                {user?.displayName || 'HumanAPI Owner'}
+              <Heading size="2xl" bold className="text-foreground">
+                Profile & Settings
+              </Heading>
+              <Text size="xs" className="text-muted-foreground">
+                Owner identity, backend gateway, and device vault diagnostics
               </Text>
-              <Text variant="bodySmall" style={styles.userEmail}>
-                {user?.email ?? 'Authenticated User'}
-              </Text>
-            </View>
-          </View>
+            </VStack>
 
-          <Divider style={styles.divider} />
+            <Card className="rounded-2xl bg-card border border-border p-5">
+              <VStack space="md">
+                <HStack space="md" className="items-center justify-between flex-wrap">
+                  <HStack space="md" className="items-center">
+                    <Avatar className="h-12 w-12 bg-primary">
+                      <AvatarFallbackText className="text-primary-foreground">
+                        {user?.displayName || user?.email || 'User'}
+                      </AvatarFallbackText>
+                    </Avatar>
+                    <VStack>
+                      <Heading size="md" bold className="text-foreground">
+                        {user?.displayName || 'HumanAPI Owner'}
+                      </Heading>
+                      <Text size="xs" className="text-muted-foreground">
+                        {user?.email ?? 'Authenticated User'}
+                      </Text>
+                    </VStack>
+                  </HStack>
 
-          <Controller
-            control={control}
-            name="displayName"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <View>
-                <TextInput
-                  mode="outlined"
-                  label="Display name"
-                  accessibilityLabel="Display name"
-                  value={value}
-                  onBlur={onBlur}
-                  onChangeText={onChange}
-                  error={Boolean(errors.displayName)}
-                  outlineStyle={styles.inputOutline}
-                  style={styles.input}
-                />
-                {errors.displayName ? (
-                  <HelperText type="error" visible>
-                    {errors.displayName.message}
-                  </HelperText>
+                  {user?.id ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => void handleCopyUserId()}
+                    >
+                      <ButtonIcon as={copiedId ? CheckIcon : CopyIcon} />
+                      <ButtonText className="font-mono">
+                        {copiedId ? 'Copied ID' : `${user.id.slice(0, 8)}…`}
+                      </ButtonText>
+                    </Button>
+                  ) : null}
+                </HStack>
+
+                <Divider className="bg-border" />
+
+                {feedback ? (
+                  <Alert
+                    variant={feedback.kind === 'error' ? 'destructive' : 'default'}
+                    className={
+                      feedback.kind === 'success'
+                        ? 'rounded-xl border-success/50 bg-success/10'
+                        : 'rounded-xl border-destructive/50 bg-destructive/10'
+                    }
+                  >
+                    <AlertIcon
+                      as={
+                        feedback.kind === 'success'
+                          ? CheckCircleIcon
+                          : AlertCircleIcon
+                      }
+                      className={
+                        feedback.kind === 'success'
+                          ? 'text-success'
+                          : 'text-destructive'
+                      }
+                    />
+                    <AlertText className="text-foreground flex-1">
+                      {feedback.text}
+                    </AlertText>
+                  </Alert>
                 ) : null}
-              </View>
-            )}
-          />
 
-          {feedback ? (
-            <Text variant="bodySmall" style={styles.feedbackText}>
-              {feedback}
-            </Text>
-          ) : null}
+                <Controller
+                  control={control}
+                  name="displayName"
+                  render={({ field: { onChange, onBlur, value } }) => (
+                    <FormControl isInvalid={Boolean(errors.displayName)}>
+                      <FormControlLabel>
+                        <FormControlLabelText>Display name</FormControlLabelText>
+                      </FormControlLabel>
+                      <Input className="h-12 rounded-xl bg-background">
+                        <InputSlot className="pl-1">
+                          <InputIcon as={User} />
+                        </InputSlot>
+                        <InputField
+                          placeholder="Your display name"
+                          accessibilityLabel="Display name"
+                          value={value}
+                          onBlur={onBlur}
+                          onChangeText={onChange}
+                        />
+                      </Input>
+                      {errors.displayName ? (
+                        <FormControlError>
+                          <FormControlErrorIcon as={AlertCircleIcon} />
+                          <FormControlErrorText>
+                            {errors.displayName.message}
+                          </FormControlErrorText>
+                        </FormControlError>
+                      ) : null}
+                    </FormControl>
+                  )}
+                />
 
-          <Button
-            mode="contained-tonal"
-            onPress={handleSubmit(onSaveProfile)}
-            loading={isSubmitting}
-            disabled={isSubmitting || !isDirty}
-            style={styles.saveButton}
-          >
-            Save Profile
-          </Button>
-        </FadeInView>
+                <Button
+                  size="default"
+                  className="self-start rounded-xl"
+                  disabled={isSubmitting || !isDirty}
+                  onPress={handleSubmit(onSaveProfile)}
+                >
+                  {isSubmitting ? <ButtonSpinner /> : <ButtonIcon as={CheckIcon} />}
+                  <ButtonText className="font-bold">Save Profile</ButtonText>
+                </Button>
+              </VStack>
+            </Card>
 
-        <FadeInView delay={110} style={[styles.card, cardShadow, styles.cardGap]}>
-          <Text variant="titleSmall" style={styles.sectionTitle}>
-            Security & Boundary Diagnostics
-          </Text>
-          <View style={styles.diagRow}>
-            <MaterialCommunityIcons
-              name="server-security"
-              size={18}
-              color={palette.cyanAccent}
-            />
-            <Text variant="bodySmall" style={styles.diagLabel}>
-              Backend Gateway:
-            </Text>
-            <Text variant="bodySmall" style={styles.diagValue} numberOfLines={1}>
-              {MOBILE_ENV.API_URL}
-            </Text>
-          </View>
-          <View style={styles.diagRow}>
-            <MaterialCommunityIcons
-              name="key-chain"
-              size={18}
-              color={palette.violetLight}
-            />
-            <Text variant="bodySmall" style={styles.diagLabel}>
-              Credential Vault:
-            </Text>
-            <Text variant="bodySmall" style={styles.diagValue}>
-              Expo SecureStore (Device-only)
-            </Text>
-          </View>
-        </FadeInView>
+            <Card className="rounded-2xl bg-card border border-border p-5">
+              <VStack space="md">
+                <Heading size="sm" bold className="text-foreground">
+                  Security Architecture Diagnostics
+                </Heading>
 
-        <Button
-          mode="outlined"
-          icon="logout"
-          onPress={() => void onSignOut()}
-          loading={signingOut}
-          disabled={signingOut}
-          textColor={palette.rose}
-          style={styles.logoutButton}
-          accessibilityLabel="Sign out of HumanAPI"
-        >
-          Sign Out
-        </Button>
+                <HStack className="items-center justify-between">
+                  <HStack space="sm" className="items-center">
+                    <Icon as={Server} size="sm" className="text-info" />
+                    <Text size="xs" className="text-muted-foreground">
+                      Express API Gateway
+                    </Text>
+                  </HStack>
+                  <Text size="xs" bold className="text-foreground font-mono">
+                    {MOBILE_ENV.API_URL}
+                  </Text>
+                </HStack>
+
+                <HStack className="items-center justify-between">
+                  <HStack space="sm" className="items-center">
+                    <Icon as={KeyRound} size="sm" className="text-primary" />
+                    <Text size="xs" className="text-muted-foreground">
+                      Session Storage
+                    </Text>
+                  </HStack>
+                  <Badge className="rounded bg-primary/15 border border-primary/40">
+                    <BadgeText className="text-primary font-mono">
+                      EXPO SECURESTORE
+                    </BadgeText>
+                  </Badge>
+                </HStack>
+
+                <HStack className="items-center justify-between">
+                  <HStack space="sm" className="items-center">
+                    <Icon as={ShieldCheck} size="sm" className="text-success" />
+                    <Text size="xs" className="text-muted-foreground">
+                      Client DB / Secret Keys
+                    </Text>
+                  </HStack>
+                  <Badge className="rounded bg-success/15 border border-success/40">
+                    <BadgeText className="text-success font-mono">
+                      ZERO EXPOSED
+                    </BadgeText>
+                  </Badge>
+                </HStack>
+              </VStack>
+            </Card>
+
+            <Button
+              size="lg"
+              variant="destructive"
+              className="w-full rounded-xl h-12"
+              disabled={signingOut}
+              onPress={() => void onSignOut()}
+              accessibilityLabel="Sign out of HumanAPI"
+            >
+              {signingOut ? (
+                <>
+                  <ButtonSpinner />
+                  <ButtonText>Signing out...</ButtonText>
+                </>
+              ) : (
+                <>
+                  <ButtonIcon as={LogOut} />
+                  <ButtonText className="font-bold">Sign Out of Workspace</ButtonText>
+                </>
+              )}
+            </Button>
+          </VStack>
+        </ResponsiveContainer>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: palette.bgCanvas,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 36,
-  },
-  heading: {
-    color: palette.textPrimary,
-    fontWeight: '800',
-  },
-  subheading: {
-    color: palette.textSecondary,
-    marginTop: 4,
-    marginBottom: 20,
-  },
-  card: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    padding: 20,
-  },
-  cardGap: {
-    marginTop: 16,
-  },
-  avatarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  avatarCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: palette.violetContainer,
-    borderWidth: 1,
-    borderColor: palette.violetPrimary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    color: palette.violetLight,
-    fontWeight: '800',
-  },
-  identityCol: {
-    flex: 1,
-  },
-  userName: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-  },
-  userEmail: {
-    color: palette.textSecondary,
-    marginTop: 2,
-  },
-  divider: {
-    marginVertical: 18,
-    backgroundColor: palette.borderSubtle,
-  },
-  input: {
-    backgroundColor: palette.bgElevated,
-  },
-  inputOutline: {
-    borderRadius: 14,
-  },
-  feedbackText: {
-    color: palette.cyanAccent,
-    marginTop: 10,
-  },
-  saveButton: {
-    marginTop: 14,
-    borderRadius: 12,
-  },
-  sectionTitle: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  diagRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 8,
-  },
-  diagLabel: {
-    color: palette.textSecondary,
-  },
-  diagValue: {
-    color: palette.textPrimary,
-    fontWeight: '600',
-    flex: 1,
-  },
-  logoutButton: {
-    marginTop: 24,
-    borderColor: palette.rose,
-    borderRadius: 14,
-  },
-});

@@ -1,11 +1,13 @@
 import dotenv from 'dotenv';
+import { createClient } from '@supabase/supabase-js';
 import { PrismaClient, type Prisma } from '../generated/prisma';
 import {
   validateRecordDataAgainstFields,
   type CollectionFieldDefinition,
 } from '../src/utils/record-validator';
+import { resilientSupabaseFetch } from '../src/utils/supabase-fetch';
 
-dotenv.config();
+dotenv.config({ override: true });
 
 // CRITICAL GUARD: Seed script is strictly for local/dev environments only
 if (process.env['NODE_ENV'] === 'production') {
@@ -14,20 +16,65 @@ if (process.env['NODE_ENV'] === 'production') {
 
 const prisma = new PrismaClient();
 
-const DEMO_USER_ID = '00000000-0000-4000-8000-000000000001';
+const FALLBACK_DEMO_USER_ID = '00000000-0000-4000-8000-000000000001';
+const DEMO_EMAIL = 'demo@humanapi.dev';
+const DEMO_PASSWORD = 'DemoHumanAPI#2026';
+
+async function resolveDemoAuthUserId(): Promise<string> {
+  const supabaseUrl = process.env['SUPABASE_URL'];
+  const secretKey =
+    process.env['SUPABASE_SECRET_KEY'] || process.env['SUPABASE_SERVICE_ROLE_KEY'];
+
+  if (!supabaseUrl || !secretKey || secretKey.includes('your_key')) {
+    return FALLBACK_DEMO_USER_ID;
+  }
+
+  const admin = createClient(supabaseUrl, secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: resilientSupabaseFetch },
+  });
+
+  const { data: listData } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+  const existing = listData?.users.find(
+    (u) => u.email?.toLowerCase() === DEMO_EMAIL,
+  );
+  if (existing) {
+    return existing.id;
+  }
+
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email: DEMO_EMAIL,
+    password: DEMO_PASSWORD,
+    email_confirm: true,
+    user_metadata: { display_name: 'Demo Builder' },
+  });
+
+  if (error || !created.user) {
+    return FALLBACK_DEMO_USER_ID;
+  }
+
+  return created.user.id;
+}
 
 async function main(): Promise<void> {
   console.log('Seeding HumanAPI development data...');
 
+  const resolvedUserId = await resolveDemoAuthUserId();
+  if (resolvedUserId !== FALLBACK_DEMO_USER_ID) {
+    await prisma.user.deleteMany({
+      where: { email: DEMO_EMAIL, id: { not: resolvedUserId } },
+    });
+  }
+
   const demoUser = await prisma.user.upsert({
-    where: { id: DEMO_USER_ID },
+    where: { id: resolvedUserId },
     update: {
-      email: 'demo@humanapi.dev',
+      email: DEMO_EMAIL,
       displayName: 'Demo Builder',
     },
     create: {
-      id: DEMO_USER_ID,
-      email: 'demo@humanapi.dev',
+      id: resolvedUserId,
+      email: DEMO_EMAIL,
       displayName: 'Demo Builder',
     },
   });

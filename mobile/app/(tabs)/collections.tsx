@@ -1,391 +1,316 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { Braces, Database, FileJson2, Layers } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FieldTypeBadge } from '@/components/FieldTypeBadge';
+import { ResponsiveContainer } from '@/components/ResponsiveContainer';
+import { Alert, AlertIcon, AlertText } from '@/components/ui/alert';
+import { Badge, BadgeText } from '@/components/ui/badge';
+import { Box } from '@/components/ui/box';
+import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Divider } from '@/components/ui/divider';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
 import {
-  ActivityIndicator,
-  Button,
-  FAB,
-  Searchbar,
-  Text,
-  TouchableRipple,
-} from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { FadeInView } from '@/components/FadeInView';
+  AddIcon,
+  AlertCircleIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ChevronUpIcon,
+  CloseIcon,
+  Icon,
+  SearchIcon,
+} from '@/components/ui/icon';
+import { Input, InputField, InputIcon, InputSlot } from '@/components/ui/input';
+import { Pressable } from '@/components/ui/pressable';
+import { RefreshControl } from '@/components/ui/refresh-control';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import { useCollectionsList } from '@/hooks/useCollections';
-import { cardShadow, palette } from '@/theme/theme';
 import type { CollectionItem } from '@/types/api';
+
+type FilterMode = 'all' | 'populated' | 'empty';
 
 function CollectionCard({
   item,
-  onPress,
+  onOpen,
+  onAddRecord,
 }: {
-  item: CollectionItem;
-  onPress: () => void;
+  readonly item: CollectionItem;
+  readonly onOpen: () => void;
+  readonly onAddRecord: () => void;
 }) {
-  return (
-    <TouchableRipple
-      onPress={onPress}
-      borderless
-      rippleColor="rgba(139, 92, 246, 0.16)"
-      style={[styles.card, cardShadow]}
-      accessibilityRole="button"
-      accessibilityLabel={`Open collection ${item.name}, ${item.recordsCount} records`}
-    >
-      <View style={styles.cardInner}>
-        <View style={styles.cardTopRow}>
-          <View style={styles.iconBox}>
-            <MaterialCommunityIcons
-              name="database-outline"
-              size={22}
-              color={palette.violetLight}
-            />
-          </View>
-          <View style={styles.titleCol}>
-            <Text variant="titleMedium" style={styles.cardTitle} numberOfLines={1}>
-              {item.name}
-            </Text>
-            {item.description ? (
-              <Text variant="bodySmall" style={styles.cardDesc} numberOfLines={2}>
-                {item.description}
-              </Text>
-            ) : null}
-          </View>
-          <MaterialCommunityIcons
-            name="chevron-right"
-            size={22}
-            color={palette.textMuted}
-          />
-        </View>
+  const [expandedSchema, setExpandedSchema] = useState(false);
+  const visibleFields = expandedSchema ? item.fields : item.fields.slice(0, 4);
 
-        <View style={styles.fieldsPreviewRow}>
-          {item.fields.slice(0, 4).map((field) => (
-            <View key={field.key} style={styles.fieldChip}>
-              <Text variant="labelSmall" style={styles.fieldChipKey}>
-                {field.key}
-              </Text>
-              <Text variant="labelSmall" style={styles.fieldChipType}>
-                :{field.type}
-                {field.required ? '*' : ''}
-              </Text>
-            </View>
+  return (
+    <Card className="rounded-2xl bg-card border border-border p-5">
+      <VStack space="md">
+        <Pressable onPress={onOpen} accessibilityRole="button">
+          <HStack space="md" className="items-center justify-between">
+            <HStack space="md" className="items-center flex-1 pr-2">
+              <Box className="h-12 w-12 rounded-xl bg-primary/15 border border-primary/40 items-center justify-center">
+                <Icon as={Database} size="md" className="text-primary" />
+              </Box>
+              <VStack className="flex-1">
+                <Heading size="md" bold isTruncated className="text-foreground">
+                  {item.name}
+                </Heading>
+                <Text size="xs" isTruncated className="text-muted-foreground">
+                  {item.description || `${item.fields.length} typed JSONB fields`}
+                </Text>
+              </VStack>
+            </HStack>
+
+            <Box className="h-9 w-9 rounded-xl bg-secondary border border-border items-center justify-center">
+              <Icon as={ChevronRightIcon} size="sm" className="text-primary" />
+            </Box>
+          </HStack>
+        </Pressable>
+
+        {/* Field Type Badges */}
+        <HStack space="xs" className="flex-wrap">
+          {visibleFields.map((field) => (
+            <FieldTypeBadge key={field.key} field={field} />
           ))}
           {item.fields.length > 4 ? (
-            <View style={styles.fieldChip}>
-              <Text variant="labelSmall" style={styles.fieldChipType}>
-                +{item.fields.length - 4} more
-              </Text>
-            </View>
+            <Button
+              size="sm"
+              variant="ghost"
+              onPress={() => setExpandedSchema((prev) => !prev)}
+            >
+              <ButtonText>
+                {expandedSchema ? 'Show less' : `+${item.fields.length - 4} more`}
+              </ButtonText>
+              <ButtonIcon as={expandedSchema ? ChevronUpIcon : ChevronDownIcon} />
+            </Button>
           ) : null}
-        </View>
+        </HStack>
 
-        <View style={styles.statsFooter}>
-          <View style={styles.statBadge}>
-            <MaterialCommunityIcons
-              name="file-document-outline"
-              size={14}
-              color={palette.cyanAccent}
-            />
-            <Text variant="labelSmall" style={styles.statText}>
-              {item.recordsCount} {item.recordsCount === 1 ? 'record' : 'records'}
-            </Text>
-          </View>
-          <View style={styles.statBadge}>
-            <MaterialCommunityIcons name="api" size={14} color={palette.emerald} />
-            <Text variant="labelSmall" style={styles.statText}>
-              {item.endpointsCount} {item.endpointsCount === 1 ? 'endpoint' : 'endpoints'}
-            </Text>
-          </View>
-        </View>
-      </View>
-    </TouchableRipple>
+        <Divider className="bg-border" />
+
+        {/* Interactive Card Footer */}
+        <HStack className="items-center justify-between flex-wrap gap-2">
+          <HStack space="md" className="items-center">
+            <HStack space="xs" className="items-center">
+              <Icon as={FileJson2} size="xs" className="text-info" />
+              <Text size="xs" bold className="text-foreground">
+                {item.recordsCount}{' '}
+                {item.recordsCount === 1 ? 'record' : 'records'}
+              </Text>
+            </HStack>
+            <HStack space="xs" className="items-center">
+              <Icon as={Braces} size="xs" className="text-success" />
+              <Text size="xs" bold className="text-foreground">
+                {item.endpointsCount}{' '}
+                {item.endpointsCount === 1 ? 'endpoint' : 'endpoints'}
+              </Text>
+            </HStack>
+          </HStack>
+
+          <HStack space="xs">
+            <Button size="sm" variant="secondary" onPress={onAddRecord}>
+              <ButtonIcon as={AddIcon} />
+              <ButtonText>Add Record</ButtonText>
+            </Button>
+            <Button size="sm" variant="outline" onPress={onOpen}>
+              <ButtonText>Inspect</ButtonText>
+            </Button>
+          </HStack>
+        </HStack>
+      </VStack>
+    </Card>
   );
 }
 
 export default function CollectionsScreen() {
   const router = useRouter();
   const [search, setSearch] = useState('');
-  const { data, isLoading, isRefetching, isError, error, refetch } = useCollectionsList();
+  const [filterMode, setFilterMode] = useState<FilterMode>('all');
+  const { data, isLoading, isRefetching, isError, error, refetch } =
+    useCollectionsList();
 
   const filtered = useMemo(() => {
     if (!data) {
       return [];
     }
     const q = search.trim().toLowerCase();
-    if (!q) {
-      return data;
-    }
-    return data.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        (c.description?.toLowerCase().includes(q) ?? false),
-    );
-  }, [data, search]);
+    return data.filter((col) => {
+      if (filterMode === 'populated' && col.recordsCount === 0) {
+        return false;
+      }
+      if (filterMode === 'empty' && col.recordsCount > 0) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      return (
+        col.name.toLowerCase().includes(q) ||
+        (col.description?.toLowerCase().includes(q) ?? false) ||
+        col.fields.some((f) => f.key.toLowerCase().includes(q))
+      );
+    });
+  }, [data, filterMode, search]);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.headerBlock}>
-        <Text variant="headlineSmall" style={styles.heading}>
-          Collections
-        </Text>
-        <Text variant="bodyMedium" style={styles.subheading}>
-          Structured JSONB schemas & validated personal records
-        </Text>
-
-        <Searchbar
-          placeholder="Search collections..."
-          value={search}
-          onChangeText={setSearch}
-          style={styles.searchBar}
-          inputStyle={styles.searchInput}
-          iconColor={palette.textSecondary}
-          placeholderTextColor={palette.textMuted}
-        />
-      </View>
-
+    <SafeAreaView className="flex-1 bg-background">
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        className="flex-1"
+        contentContainerClassName="px-5 pt-4 pb-12"
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={() => void refetch()}
-            tintColor={palette.violetPrimary}
-            colors={[palette.violetPrimary]}
-            progressBackgroundColor={palette.bgSurface}
           />
         }
       >
-        {isLoading ? (
-          <View style={styles.centeredBox}>
-            <ActivityIndicator animating color={palette.violetPrimary} />
-            <Text variant="bodySmall" style={styles.mutedText}>
-              Loading collections...
-            </Text>
-          </View>
-        ) : isError ? (
-          <View style={[styles.emptyCard, cardShadow]}>
-            <MaterialCommunityIcons
-              name="alert-circle-outline"
-              size={28}
-              color={palette.amber}
-            />
-            <Text variant="titleSmall" style={styles.emptyTitle}>
-              Could not load collections
-            </Text>
-            <Text variant="bodySmall" style={styles.mutedText}>
-              {error instanceof Error ? error.message : 'Check backend connection'}
-            </Text>
-            <Button mode="outlined" onPress={() => void refetch()} style={styles.ctaButton}>
-              Retry
-            </Button>
-          </View>
-        ) : filtered.length === 0 ? (
-          <FadeInView style={[styles.emptyCard, cardShadow]}>
-            <View style={styles.emptyIconCircle}>
-              <MaterialCommunityIcons
-                name="database-plus-outline"
-                size={30}
-                color={palette.violetLight}
-              />
-            </View>
-            <Text variant="titleMedium" style={styles.emptyTitle}>
-              {search ? 'No matching collections' : 'Create your first collection'}
-            </Text>
-            <Text variant="bodySmall" style={styles.mutedText}>
-              {search
-                ? 'Try a different search query.'
-                : 'Define typed fields (string, number, boolean, date, json) and start storing validated records.'}
-            </Text>
-            {!search ? (
-              <Button
-                mode="contained"
-                icon="plus"
-                onPress={() => router.push('/collections/editor')}
-                style={styles.ctaButton}
-              >
-                New Collection
-              </Button>
-            ) : null}
-          </FadeInView>
-        ) : (
-          <View style={styles.listGap}>
-            {filtered.map((item, idx) => (
-              <FadeInView key={item.id} delay={Math.min(idx * 45, 180)}>
-                <CollectionCard
-                  item={item}
-                  onPress={() => router.push(`/collections/${item.id}`)}
-                />
-              </FadeInView>
-            ))}
-          </View>
-        )}
-      </ScrollView>
+        <ResponsiveContainer>
+          <VStack space="lg">
+            {/* Header */}
+            <HStack className="items-center justify-between">
+              <VStack space="xs" className="flex-1 pr-3">
+                <Text size="xs" bold className="text-primary font-mono">
+                  DATA STORAGE ENGINE
+                </Text>
+                <Heading size="2xl" bold className="text-foreground">
+                  Collections
+                </Heading>
+                <Text size="xs" className="text-muted-foreground">
+                  JSONB schemas indexed with GIN & validated on every write
+                </Text>
+              </VStack>
 
-      <FAB
-        icon="plus"
-        label="New Collection"
-        onPress={() => router.push('/collections/editor')}
-        style={styles.fab}
-        color="#FFFFFF"
-        accessibilityLabel="Create new collection"
-      />
+              <Button
+                size="default"
+                onPress={() => router.push('/collections/editor')}
+              >
+                <ButtonIcon as={AddIcon} />
+                <ButtonText className="font-bold">New Schema</ButtonText>
+              </Button>
+            </HStack>
+
+            {/* Interactive Search & Filter Controls */}
+            <VStack space="sm">
+              <Input className="h-12 rounded-xl bg-card">
+                <InputSlot className="pl-1">
+                  <InputIcon as={SearchIcon} />
+                </InputSlot>
+                <InputField
+                  placeholder="Search collections or field keys..."
+                  value={search}
+                  onChangeText={setSearch}
+                />
+                {search ? (
+                  <InputSlot className="pr-1" onPress={() => setSearch('')}>
+                    <InputIcon as={CloseIcon} />
+                  </InputSlot>
+                ) : null}
+              </Input>
+
+              <HStack space="sm" className="items-center">
+                <Button
+                  size="sm"
+                  variant={filterMode === 'all' ? 'default' : 'outline'}
+                  onPress={() => setFilterMode('all')}
+                >
+                  <ButtonIcon as={Layers} />
+                  <ButtonText>All ({data?.length ?? 0})</ButtonText>
+                </Button>
+                <Button
+                  size="sm"
+                  variant={filterMode === 'populated' ? 'default' : 'outline'}
+                  onPress={() => setFilterMode('populated')}
+                >
+                  <ButtonText>
+                    With Records (
+                    {data?.filter((c) => c.recordsCount > 0).length ?? 0})
+                  </ButtonText>
+                </Button>
+                <Button
+                  size="sm"
+                  variant={filterMode === 'empty' ? 'default' : 'outline'}
+                  onPress={() => setFilterMode('empty')}
+                >
+                  <ButtonText>
+                    Empty ({data?.filter((c) => c.recordsCount === 0).length ?? 0})
+                  </ButtonText>
+                </Button>
+              </HStack>
+            </VStack>
+
+            {/* Body */}
+            {isLoading ? (
+              <VStack space="sm" className="items-center py-12">
+                <Spinner size="large" className="text-primary" />
+                <Text size="sm" className="text-muted-foreground">
+                  Loading schemas...
+                </Text>
+              </VStack>
+            ) : isError ? (
+              <Alert
+                variant="destructive"
+                className="rounded-2xl border-destructive/50 bg-destructive/10"
+              >
+                <AlertIcon as={AlertCircleIcon} className="text-destructive" />
+                <AlertText className="text-foreground flex-1">
+                  {error instanceof Error
+                    ? error.message
+                    : 'Could not load collections'}
+                </AlertText>
+              </Alert>
+            ) : filtered.length === 0 ? (
+              <Card className="rounded-2xl bg-card border border-border p-8 items-center">
+                <VStack space="md" className="items-center max-w-md">
+                  <Box className="h-14 w-14 rounded-2xl bg-primary/15 border border-primary/40 items-center justify-center">
+                    <Icon as={Database} size="xl" className="text-primary" />
+                  </Box>
+                  <Heading size="lg" bold className="text-foreground text-center">
+                    {search || filterMode !== 'all'
+                      ? 'No matching collections'
+                      : 'Design your first collection'}
+                  </Heading>
+                  <Text size="sm" className="text-muted-foreground text-center">
+                    {search || filterMode !== 'all'
+                      ? 'Try clearing your search or switching the filter tab above.'
+                      : 'Define typed fields (string, number, boolean, date, json) and start storing validated JSONB documents.'}
+                  </Text>
+                  <Badge variant="outline" className="rounded-md border-border">
+                    <BadgeText className="text-muted-foreground font-mono">
+                      GIN INDEXED JSONB
+                    </BadgeText>
+                  </Badge>
+                  {!search && filterMode === 'all' ? (
+                    <Button
+                      size="lg"
+                      onPress={() => router.push('/collections/editor')}
+                    >
+                      <ButtonIcon as={AddIcon} />
+                      <ButtonText className="font-bold">Create First Collection</ButtonText>
+                    </Button>
+                  ) : null}
+                </VStack>
+              </Card>
+            ) : (
+              <VStack space="md">
+                {filtered.map((item) => (
+                  <CollectionCard
+                    key={item.id}
+                    item={item}
+                    onOpen={() => router.push(`/collections/${item.id}`)}
+                    onAddRecord={() =>
+                      router.push(`/collections/${item.id}/record-editor`)
+                    }
+                  />
+                ))}
+              </VStack>
+            )}
+          </VStack>
+        </ResponsiveContainer>
+      </ScrollView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: palette.bgCanvas,
-  },
-  headerBlock: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 8,
-  },
-  heading: {
-    color: palette.textPrimary,
-    fontWeight: '800',
-  },
-  subheading: {
-    color: palette.textSecondary,
-    marginTop: 2,
-    marginBottom: 14,
-  },
-  searchBar: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    height: 46,
-  },
-  searchInput: {
-    minHeight: 0,
-    color: palette.textPrimary,
-    fontSize: 14,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 100,
-  },
-  listGap: {
-    gap: 12,
-  },
-  card: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-  },
-  cardInner: {
-    padding: 16,
-    gap: 12,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: palette.violetContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  titleCol: {
-    flex: 1,
-  },
-  cardTitle: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-  },
-  cardDesc: {
-    color: palette.textSecondary,
-    marginTop: 2,
-  },
-  fieldsPreviewRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  fieldChip: {
-    flexDirection: 'row',
-    backgroundColor: palette.bgElevated,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-  },
-  fieldChipKey: {
-    color: palette.textPrimary,
-    fontWeight: '600',
-  },
-  fieldChipType: {
-    color: palette.violetLight,
-  },
-  statsFooter: {
-    flexDirection: 'row',
-    gap: 16,
-    paddingTop: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: palette.borderSubtle,
-  },
-  statBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  statText: {
-    color: palette.textSecondary,
-    fontWeight: '600',
-  },
-  centeredBox: {
-    alignItems: 'center',
-    paddingVertical: 48,
-    gap: 12,
-  },
-  emptyCard: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    padding: 26,
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 12,
-  },
-  emptyIconCircle: {
-    width: 58,
-    height: 58,
-    borderRadius: 18,
-    backgroundColor: palette.violetContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
-  emptyTitle: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  mutedText: {
-    color: palette.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  ctaButton: {
-    marginTop: 12,
-    borderRadius: 12,
-  },
-  fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 20,
-    backgroundColor: palette.violetPrimary,
-    borderRadius: 16,
-  },
-});

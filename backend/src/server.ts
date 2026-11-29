@@ -1,5 +1,9 @@
 import { app } from './app';
-import { env, isSupabasePlaceholderConfig } from './config/env';
+import {
+  env,
+  isDatabasePlaceholderConfig,
+  isSupabasePlaceholderConfig,
+} from './config/env';
 import { logger } from './config/logger';
 import { prisma } from './services/prisma.service';
 
@@ -10,16 +14,41 @@ const server = app.listen(env.PORT, () => {
   );
   if (isSupabasePlaceholderConfig) {
     logger.warn(
-      'backend/.env still contains template placeholder values (SUPABASE_URL / SUPABASE_ANON_KEY / DATABASE_URL). Replace them with your real Supabase project credentials before signing in or running migrations.',
+      'backend/.env still contains placeholder Supabase API keys. Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SECRET_KEY.',
+    );
+  }
+  if (isDatabasePlaceholderConfig) {
+    logger.warn(
+      'backend/.env DATABASE_URL / DIRECT_URL still contain [YOUR-PASSWORD]. Copy the Prisma URLs from Supabase Connect -> ORM -> Prisma and replace [YOUR-PASSWORD] with your DB password, then run `npx prisma migrate deploy --schema=backend/prisma/schema.prisma`.',
     );
   }
 });
 
+let isShuttingDown = false;
+
 async function gracefulShutdown(signal: string): Promise<void> {
+  if (isShuttingDown) {
+    return;
+  }
+  isShuttingDown = true;
+
   logger.info({ signal }, 'Shutting down HumanAPI backend gracefully...');
-  server.close(async () => {
-    await prisma.$disconnect();
+
+  const forceExitTimer = setTimeout(() => {
     process.exit(0);
+  }, 2000);
+  forceExitTimer.unref();
+
+  if (typeof server.closeAllConnections === 'function') {
+    server.closeAllConnections();
+  }
+
+  server.close(async () => {
+    try {
+      await prisma.$disconnect();
+    } finally {
+      process.exit(0);
+    }
   });
 }
 

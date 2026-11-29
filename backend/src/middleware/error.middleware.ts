@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { env } from '../config/env';
+import { env, isDatabasePlaceholderConfig } from '../config/env';
 import { logger } from '../config/logger';
 import { AppError } from '../utils/errors';
 
@@ -23,6 +23,21 @@ export function errorHandler(
         code: err.code,
         message: err.message,
         ...(err.details !== undefined ? { details: err.details } : {}),
+      },
+    });
+    return;
+  }
+
+  if (
+    isDatabasePlaceholderConfig &&
+    err instanceof Error &&
+    err.name.includes('PrismaClient')
+  ) {
+    res.status(503).json({
+      error: {
+        code: 'CONFIG_ERROR',
+        message:
+          'Database password not set yet in backend/.env. Replace [YOUR-PASSWORD] in DATABASE_URL and DIRECT_URL (from Supabase Connect -> ORM -> Prisma), then run `npx prisma migrate deploy --schema=backend/prisma/schema.prisma`.',
       },
     });
     return;

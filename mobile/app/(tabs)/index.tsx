@@ -1,468 +1,541 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Chip, Text, TouchableRipple } from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { FadeInView } from '@/components/FadeInView';
+import {
+  Activity,
+  Braces,
+  Database,
+  FileJson2,
+  RefreshCw,
+  ShieldCheck,
+  Terminal,
+} from 'lucide-react-native';
+import React, { useState } from 'react';
+import { Platform } from 'react-native';
+import { ResponsiveContainer } from '@/components/ResponsiveContainer';
 import { StatCard } from '@/components/StatCard';
+import { Alert, AlertIcon, AlertText } from '@/components/ui/alert';
+import { Badge, BadgeIcon, BadgeText } from '@/components/ui/badge';
+import { Box } from '@/components/ui/box';
+import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Divider } from '@/components/ui/divider';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import {
+  AddIcon,
+  AlertCircleIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  CopyIcon,
+  Icon,
+} from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
+import { RefreshControl } from '@/components/ui/refresh-control';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
+import { MOBILE_ENV } from '@/config/env';
+import { useCollectionsList } from '@/hooks/useCollections';
 import { useDashboardSummary } from '@/hooks/useDashboardSummary';
 import { useAuthStore } from '@/store/auth.store';
-import { cardShadow, palette } from '@/theme/theme';
 import type { RecentActivityItem } from '@/types/api';
 
-function ActivityRow({ item }: { item: RecentActivityItem }) {
+type PipelineStage = 'schema' | 'records' | 'api';
+const WINDOW_OPTIONS = [7, 14, 30, 90] as const;
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (
+    Platform.OS === 'web' &&
+    typeof navigator !== 'undefined' &&
+    navigator.clipboard
+  ) {
+    await navigator.clipboard.writeText(text);
+    return true;
+  }
+  return false;
+}
+
+function ActivityRow({ item }: { readonly item: RecentActivityItem }) {
   const isSuccess = item.status !== null && item.status >= 200 && item.status < 300;
-  const badgeBg =
-    item.status === null
-      ? palette.violetContainer
-      : isSuccess
-        ? palette.emeraldContainer
-        : palette.roseContainer;
-  const badgeText =
-    item.status === null
-      ? palette.violetLight
-      : isSuccess
-        ? palette.emerald
-        : palette.rose;
 
   return (
-    <View style={styles.activityRow}>
-      <View style={[styles.statusPill, { backgroundColor: badgeBg }]}>
-        <Text variant="labelSmall" style={[styles.statusPillText, { color: badgeText }]}>
-          {item.status ?? item.type.toUpperCase()}
-        </Text>
-      </View>
-      <View style={styles.activityBody}>
-        <Text variant="bodyMedium" style={styles.activityTitle} numberOfLines={1}>
+    <HStack space="md" className="items-center py-3 border-b border-border/60">
+      <Badge
+        className={
+          item.status === null
+            ? 'rounded-md bg-primary/15 border border-primary/40'
+            : isSuccess
+              ? 'rounded-md bg-success/15 border border-success/40'
+              : 'rounded-md bg-destructive/15 border border-destructive/40'
+        }
+      >
+        <BadgeText
+          className={
+            item.status === null
+              ? 'text-primary font-mono'
+              : isSuccess
+                ? 'text-success font-mono'
+                : 'text-destructive font-mono'
+          }
+        >
+          {item.status ?? 'EVT'}
+        </BadgeText>
+      </Badge>
+
+      <VStack className="flex-1">
+        <Text size="sm" bold isTruncated className="text-foreground font-mono">
           {item.title}
         </Text>
-        <Text variant="bodySmall" style={styles.activitySubtitle} numberOfLines={1}>
+        <Text size="xs" isTruncated className="text-muted-foreground">
           {item.subtitle}
         </Text>
-      </View>
-      <View style={styles.activityMeta}>
+      </VStack>
+
+      <VStack className="items-end">
         {item.latencyMs !== null ? (
-          <Text variant="labelSmall" style={styles.latencyText}>
+          <Text size="xs" bold className="text-info font-mono">
             {item.latencyMs}ms
           </Text>
         ) : null}
-        <Text variant="labelSmall" style={styles.timestampText}>
+        <Text size="2xs" className="text-muted-foreground">
           {new Date(item.createdAt).toLocaleTimeString([], {
             hour: '2-digit',
             minute: '2-digit',
           })}
         </Text>
-      </View>
-    </View>
+      </VStack>
+    </HStack>
   );
 }
 
 export default function DashboardScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
-  const { data, isLoading, isRefetching, isError, error, refetch } = useDashboardSummary(30);
+
+  const [windowDays, setWindowDays] = useState<number>(30);
+  const [activeStage, setActiveStage] = useState<PipelineStage>('schema');
+  const [copiedCurl, setCopiedCurl] = useState(false);
+
+  const { data, isLoading, isRefetching, isError, error, refetch } =
+    useDashboardSummary(windowDays);
+  const { data: collections } = useCollectionsList();
 
   const firstName =
     user?.displayName?.split(' ')[0] || user?.email?.split('@')[0] || 'Builder';
 
+  const collectionsCount = data?.collectionsCount ?? 0;
+  const recordsCount = data?.recordsCount ?? 0;
+  const endpointsCount = data?.activeEndpointsCount ?? 0;
+  const requestsCount = data?.totalRequestsCount ?? 0;
+
+  const sampleCurl = `curl -s "${MOBILE_ENV.API_URL}/v1/data/reading-list" -H "Authorization: Bearer hapi_prefix_secret"`;
+
+  const handleCopyCurl = async () => {
+    const ok = await copyTextToClipboard(sampleCurl);
+    if (ok) {
+      setCopiedCurl(true);
+      setTimeout(() => setCopiedCurl(false), 2000);
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView className="flex-1 bg-background">
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        className="flex-1"
+        contentContainerClassName="px-5 pt-4 pb-10"
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={() => void refetch()}
-            tintColor={palette.violetPrimary}
-            colors={[palette.violetPrimary]}
-            progressBackgroundColor={palette.bgSurface}
           />
         }
       >
-        <FadeInView style={styles.headerRow}>
-          <View style={styles.headerTextCol}>
-            <Text variant="labelMedium" style={styles.eyebrow}>
-              PERSONAL DATA PLATFORM
-            </Text>
-            <Text variant="headlineSmall" style={styles.greeting}>
-              Hello, {firstName}
-            </Text>
-          </View>
-          <Chip
-            compact
-            icon="shield-check"
-            style={styles.planeChip}
-            textStyle={styles.planeChipText}
-          >
-            JWT Plane A
-          </Chip>
-        </FadeInView>
+        <ResponsiveContainer>
+          <VStack space="lg">
+            {/* Header */}
+            <HStack className="items-center justify-between">
+              <VStack space="xs" className="flex-1 pr-3">
+                <Text size="xs" bold className="text-primary font-mono">
+                  HUMANAPI CONTROL PLANE
+                </Text>
+                <Heading size="2xl" bold className="text-foreground">
+                  Welcome, {firstName}
+                </Heading>
+              </VStack>
 
-        {isError ? (
-          <FadeInView style={[styles.errorCard, cardShadow]}>
-            <View style={styles.errorHeader}>
-              <MaterialCommunityIcons
-                name="cloud-alert"
-                size={20}
-                color={palette.amber}
-              />
-              <Text variant="titleSmall" style={styles.errorTitle}>
-                Unable to sync live metrics
-              </Text>
-            </View>
-            <Text variant="bodySmall" style={styles.errorSubtitle}>
-              {error instanceof Error
-                ? error.message
-                : 'Check that the HumanAPI backend is running.'}
-            </Text>
-            <Button
-              mode="outlined"
-              compact
-              onPress={() => void refetch()}
-              style={styles.retryButton}
-            >
-              Retry Connection
-            </Button>
-          </FadeInView>
-        ) : null}
+              <HStack space="sm" className="items-center">
+                <Badge
+                  variant="outline"
+                  className="rounded-full px-3 py-1.5 bg-card border-border gap-1.5"
+                >
+                  <BadgeIcon as={ShieldCheck} className="text-success" />
+                  <BadgeText className="text-info font-mono">PLANE A</BadgeText>
+                </Badge>
 
-        <FadeInView delay={60} style={styles.metricsGrid}>
-          <View style={styles.metricsRow}>
-            <StatCard
-              label="Collections"
-              value={isLoading ? '—' : (data?.collectionsCount ?? 0)}
-              icon="database-outline"
-              accentColor={palette.violetLight}
-              accentBg={palette.violetContainer}
-              onPress={() => router.push('/(tabs)/collections')}
-            />
-            <StatCard
-              label="Total Records"
-              value={isLoading ? '—' : (data?.recordsCount ?? 0)}
-              icon="file-document-multiple-outline"
-              accentColor={palette.cyanAccent}
-              accentBg={palette.cyanContainer}
-              onPress={() => router.push('/(tabs)/collections')}
-            />
-          </View>
-          <View style={styles.metricsRow}>
-            <StatCard
-              label="Active Endpoints"
-              value={isLoading ? '—' : (data?.activeEndpointsCount ?? 0)}
-              icon="api"
-              accentColor={palette.emerald}
-              accentBg={palette.emeraldContainer}
-              onPress={() => router.push('/(tabs)/endpoints')}
-            />
-            <StatCard
-              label={`Requests (${data?.windowDays ?? 30}d)`}
-              value={isLoading ? '—' : (data?.totalRequestsCount ?? 0)}
-              icon="chart-timeline-variant"
-              accentColor={palette.amber}
-              accentBg={palette.amberContainer}
-              onPress={() => router.push('/(tabs)/playground')}
-            />
-          </View>
-        </FadeInView>
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="rounded-full"
+                  onPress={() => void refetch()}
+                  accessibilityLabel="Refresh dashboard metrics"
+                >
+                  <ButtonIcon as={RefreshCw} />
+                </Button>
+              </HStack>
+            </HStack>
 
-        <FadeInView delay={120} style={styles.sectionBlock}>
-          <Text variant="titleMedium" style={styles.sectionTitle}>
-            Quick Actions
-          </Text>
-          <View style={styles.actionsRow}>
-            <TouchableRipple
-              onPress={() => router.push('/(tabs)/collections')}
-              borderless
-              style={[styles.actionCard, cardShadow]}
-              accessibilityRole="button"
-              accessibilityLabel="Create or view collections"
-            >
-              <View style={styles.actionInner}>
-                <MaterialCommunityIcons
-                  name="plus-box-outline"
-                  size={22}
-                  color={palette.violetLight}
+            {isError ? (
+              <Alert
+                variant="default"
+                className="rounded-2xl border-warning/50 bg-warning/10"
+              >
+                <AlertIcon as={AlertCircleIcon} className="text-warning" />
+                <AlertText className="text-foreground flex-1">
+                  {error instanceof Error
+                    ? error.message
+                    : 'Ensure `npm run dev:backend` is running.'}
+                </AlertText>
+              </Alert>
+            ) : null}
+
+            {/* Interactive 3-Stage Gateway Card */}
+            <Card className="rounded-2xl bg-card border border-primary/30 p-5">
+              <VStack space="md">
+                <HStack className="items-start justify-between">
+                  <VStack space="xs" className="flex-1 pr-3">
+                    <Heading size="lg" bold className="text-foreground">
+                      Interactive API Pipeline
+                    </Heading>
+                    <Text size="sm" className="text-muted-foreground">
+                      Tap any stage below to inspect your live workspace state.
+                    </Text>
+                  </VStack>
+                  <Box className="h-11 w-11 rounded-2xl bg-primary/15 border border-primary/40 items-center justify-center">
+                    <Icon as={Braces} size="md" className="text-primary" />
+                  </Box>
+                </HStack>
+
+                {/* Interactive Stage Selector Tabs (Never Truncated) */}
+                <HStack space="sm" className="w-full">
+                  <Pressable
+                    onPress={() => setActiveStage('schema')}
+                    className="flex-1"
+                  >
+                    <Box
+                      className={
+                        activeStage === 'schema'
+                          ? 'rounded-xl bg-primary/20 border border-primary p-2.5 items-center'
+                          : 'rounded-xl bg-background border border-border p-2.5 items-center data-[hover=true]:border-primary/40'
+                      }
+                    >
+                      <HStack space="xs" className="items-center">
+                        <Icon
+                          as={collectionsCount > 0 ? CheckIcon : Database}
+                          size="xs"
+                          className={
+                            collectionsCount > 0 ? 'text-success' : 'text-primary'
+                          }
+                        />
+                        <Text size="xs" bold className="text-foreground">
+                          1. Schema
+                        </Text>
+                      </HStack>
+                    </Box>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => setActiveStage('records')}
+                    className="flex-1"
+                  >
+                    <Box
+                      className={
+                        activeStage === 'records'
+                          ? 'rounded-xl bg-primary/20 border border-primary p-2.5 items-center'
+                          : 'rounded-xl bg-background border border-border p-2.5 items-center data-[hover=true]:border-primary/40'
+                      }
+                    >
+                      <HStack space="xs" className="items-center">
+                        <Icon
+                          as={recordsCount > 0 ? CheckIcon : FileJson2}
+                          size="xs"
+                          className={
+                            recordsCount > 0 ? 'text-success' : 'text-info'
+                          }
+                        />
+                        <Text size="xs" bold className="text-foreground">
+                          2. Records
+                        </Text>
+                      </HStack>
+                    </Box>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => setActiveStage('api')}
+                    className="flex-1"
+                  >
+                    <Box
+                      className={
+                        activeStage === 'api'
+                          ? 'rounded-xl bg-primary/20 border border-primary p-2.5 items-center'
+                          : 'rounded-xl bg-background border border-border p-2.5 items-center data-[hover=true]:border-primary/40'
+                      }
+                    >
+                      <HStack space="xs" className="items-center">
+                        <Icon
+                          as={endpointsCount > 0 ? CheckIcon : Terminal}
+                          size="xs"
+                          className={
+                            endpointsCount > 0 ? 'text-success' : 'text-warning'
+                          }
+                        />
+                        <Text size="xs" bold className="text-foreground">
+                          3. API
+                        </Text>
+                      </HStack>
+                    </Box>
+                  </Pressable>
+                </HStack>
+
+                {/* Interactive Stage Drawer */}
+                <Box className="rounded-xl bg-background border border-border p-4">
+                  {activeStage === 'schema' ? (
+                    <VStack space="sm">
+                      <HStack className="items-center justify-between">
+                        <Text size="xs" bold className="text-primary font-mono">
+                          STAGE 1 · TYPED COLLECTIONS ({collectionsCount})
+                        </Text>
+                        <Button
+                          size="sm"
+                          onPress={() => router.push('/collections/editor')}
+                        >
+                          <ButtonIcon as={AddIcon} />
+                          <ButtonText>New Collection</ButtonText>
+                        </Button>
+                      </HStack>
+
+                      {collections && collections.length > 0 ? (
+                        <HStack space="sm" className="flex-wrap pt-1">
+                          {collections.slice(0, 4).map((col) => (
+                            <Button
+                              key={col.id}
+                              size="sm"
+                              variant="secondary"
+                              onPress={() => router.push(`/collections/${col.id}`)}
+                            >
+                              <ButtonIcon as={Database} />
+                              <ButtonText>
+                                {col.name} ({col.recordsCount})
+                              </ButtonText>
+                              <ButtonIcon as={ArrowRightIcon} />
+                            </Button>
+                          ))}
+                        </HStack>
+                      ) : (
+                        <Text size="xs" className="text-muted-foreground">
+                          No collections yet. Tap New Collection to define your first
+                          JSONB schema.
+                        </Text>
+                      )}
+                    </VStack>
+                  ) : activeStage === 'records' ? (
+                    <VStack space="sm">
+                      <HStack className="items-center justify-between">
+                        <Text size="xs" bold className="text-info font-mono">
+                          STAGE 2 · VALIDATED DOCUMENTS ({recordsCount})
+                        </Text>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onPress={() => router.push('/(tabs)/collections')}
+                        >
+                          <ButtonText>Manage Records</ButtonText>
+                          <ButtonIcon as={ArrowRightIcon} />
+                        </Button>
+                      </HStack>
+                      <Text size="xs" className="text-muted-foreground">
+                        Every write and bulk JSON import is validated against string,
+                        number, boolean, date, and json field rules and indexed with
+                        PostgreSQL GIN.
+                      </Text>
+                    </VStack>
+                  ) : (
+                    <VStack space="sm">
+                      <HStack className="items-center justify-between">
+                        <Text size="xs" bold className="text-success font-mono">
+                          STAGE 3 · PUBLIC DATA ROUTE ({endpointsCount} ACTIVE)
+                        </Text>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onPress={() => void handleCopyCurl()}
+                        >
+                          <ButtonIcon as={copiedCurl ? CheckIcon : CopyIcon} />
+                          <ButtonText>
+                            {copiedCurl ? 'Copied!' : 'Copy cURL'}
+                          </ButtonText>
+                        </Button>
+                      </HStack>
+                      <Text size="xs" className="text-info font-mono">
+                        {sampleCurl}
+                      </Text>
+                    </VStack>
+                  )}
+                </Box>
+
+                {/* Primary Quick Actions */}
+                <HStack space="sm" className="flex-wrap">
+                  <Button
+                    size="default"
+                    onPress={() => router.push('/collections/editor')}
+                  >
+                    <ButtonIcon as={AddIcon} />
+                    <ButtonText className="font-bold">New Collection</ButtonText>
+                  </Button>
+                  <Button
+                    size="default"
+                    variant="secondary"
+                    onPress={() => router.push('/(tabs)/endpoints')}
+                  >
+                    <ButtonIcon as={Braces} />
+                    <ButtonText>API Builder</ButtonText>
+                  </Button>
+                  <Button
+                    size="default"
+                    variant="outline"
+                    onPress={() => router.push('/(tabs)/playground')}
+                  >
+                    <ButtonIcon as={Terminal} />
+                    <ButtonText>Playground</ButtonText>
+                  </Button>
+                </HStack>
+              </VStack>
+            </Card>
+
+            {/* Full-Width 2x2 Bento Stat Grid */}
+            <VStack space="md" className="w-full">
+              <HStack space="md" className="w-full">
+                <StatCard
+                  label="Collections"
+                  subtitle="Typed JSONB + GIN"
+                  value={isLoading ? '—' : collectionsCount}
+                  icon={Database}
+                  tone="primary"
+                  onPress={() => router.push('/(tabs)/collections')}
                 />
-                <Text variant="labelLarge" style={styles.actionLabel}>
-                  New Collection
-                </Text>
-              </View>
-            </TouchableRipple>
-
-            <TouchableRipple
-              onPress={() => router.push('/(tabs)/endpoints')}
-              borderless
-              style={[styles.actionCard, cardShadow]}
-              accessibilityRole="button"
-              accessibilityLabel="Configure a custom API endpoint"
-            >
-              <View style={styles.actionInner}>
-                <MaterialCommunityIcons
-                  name="tune-variant"
-                  size={22}
-                  color={palette.cyanAccent}
+                <StatCard
+                  label="Data Records"
+                  subtitle="Schema-validated rows"
+                  value={isLoading ? '—' : recordsCount}
+                  icon={FileJson2}
+                  tone="info"
+                  onPress={() => router.push('/(tabs)/collections')}
                 />
-                <Text variant="labelLarge" style={styles.actionLabel}>
-                  API Builder
-                </Text>
-              </View>
-            </TouchableRipple>
+              </HStack>
 
-            <TouchableRipple
-              onPress={() => router.push('/(tabs)/playground')}
-              borderless
-              style={[styles.actionCard, cardShadow]}
-              accessibilityRole="button"
-              accessibilityLabel="Open API Testing Playground"
-            >
-              <View style={styles.actionInner}>
-                <MaterialCommunityIcons
-                  name="play-circle-outline"
-                  size={22}
-                  color={palette.emerald}
+              <HStack space="md" className="w-full">
+                <StatCard
+                  label="Active Endpoints"
+                  subtitle="GET /v1/data/:slug"
+                  value={isLoading ? '—' : endpointsCount}
+                  icon={Braces}
+                  tone="success"
+                  onPress={() => router.push('/(tabs)/endpoints')}
                 />
-                <Text variant="labelLarge" style={styles.actionLabel}>
-                  Playground
-                </Text>
-              </View>
-            </TouchableRipple>
-          </View>
-        </FadeInView>
+                <StatCard
+                  label={`Requests (${windowDays}d)`}
+                  subtitle="Scoped hapi_ traffic"
+                  value={isLoading ? '—' : requestsCount}
+                  icon={Activity}
+                  tone="warning"
+                  onPress={() => router.push('/(tabs)/playground')}
+                />
+              </HStack>
+            </VStack>
 
-        <FadeInView delay={180} style={styles.sectionBlock}>
-          <View style={styles.sectionHeaderRow}>
-            <Text variant="titleMedium" style={styles.sectionTitle}>
-              Recent Activity
-            </Text>
-            <Text variant="labelSmall" style={styles.sectionHint}>
-              Scoped read-only traffic
-            </Text>
-          </View>
+            {/* Interactive Telemetry Section with Live Window Selector */}
+            <VStack space="md">
+              <HStack className="items-center justify-between flex-wrap gap-2">
+                <VStack>
+                  <Heading size="md" bold className="text-foreground">
+                    Live Consumer Telemetry
+                  </Heading>
+                  <Text size="xs" className="text-muted-foreground">
+                    Plane B executions (Bearer tokens redacted)
+                  </Text>
+                </VStack>
 
-          <View style={[styles.activityCard, cardShadow]}>
-            {isLoading ? (
-              <View style={styles.loadingState}>
-                <ActivityIndicator animating color={palette.violetPrimary} />
-                <Text variant="bodySmall" style={styles.emptySubtitle}>
-                  Loading activity stream...
-                </Text>
-              </View>
-            ) : data?.recentActivity && data.recentActivity.length > 0 ? (
-              data.recentActivity.map((item) => <ActivityRow key={item.id} item={item} />)
-            ) : (
-              <View style={styles.emptyState}>
-                <View style={styles.emptyIconCircle}>
-                  <MaterialCommunityIcons
-                    name="radar"
-                    size={28}
-                    color={palette.violetLight}
-                  />
-                </View>
-                <Text variant="titleSmall" style={styles.emptyTitle}>
-                  No API traffic recorded yet
-                </Text>
-                <Text variant="bodySmall" style={styles.emptySubtitle}>
-                  Define a collection, expose selected fields as an endpoint, and issue a
-                  scoped hapi_ token to stream live request logs here.
-                </Text>
-              </View>
-            )}
-          </View>
-        </FadeInView>
+                <HStack space="xs">
+                  {WINDOW_OPTIONS.map((days) => (
+                    <Button
+                      key={days}
+                      size="sm"
+                      variant={windowDays === days ? 'default' : 'outline'}
+                      onPress={() => setWindowDays(days)}
+                    >
+                      <ButtonText>{days}d</ButtonText>
+                    </Button>
+                  ))}
+                </HStack>
+              </HStack>
+
+              <Card className="rounded-2xl bg-card border border-border p-5">
+                {isLoading ? (
+                  <VStack space="sm" className="items-center py-6">
+                    <Spinner className="text-primary" />
+                    <Text size="sm" className="text-muted-foreground">
+                      Syncing request telemetry...
+                    </Text>
+                  </VStack>
+                ) : data?.recentActivity && data.recentActivity.length > 0 ? (
+                  <VStack>
+                    {data.recentActivity.map((item) => (
+                      <ActivityRow key={item.id} item={item} />
+                    ))}
+                  </VStack>
+                ) : (
+                  <VStack space="md" className="items-center py-4">
+                    <Box className="rounded-xl bg-background border border-border px-4 py-2.5">
+                      <HStack space="sm" className="items-center">
+                        <Badge className="rounded bg-success/15 border border-success/40">
+                          <BadgeText className="text-success font-mono">200</BadgeText>
+                        </Badge>
+                        <Text size="xs" className="text-foreground font-mono">
+                          GET /v1/data/reading-list
+                        </Text>
+                        <Text size="xs" bold className="text-info font-mono">
+                          14ms
+                        </Text>
+                      </HStack>
+                    </Box>
+
+                    <VStack space="xs" className="items-center max-w-md">
+                      <Heading size="sm" bold className="text-foreground">
+                        No consumer traffic in the last {windowDays} days
+                      </Heading>
+                      <Text size="xs" className="text-muted-foreground text-center">
+                        Publish a collection endpoint and send a request from the
+                        Playground to stream live status codes and latency here.
+                      </Text>
+                    </VStack>
+
+                    <Divider className="bg-border" />
+
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => router.push('/(tabs)/playground')}
+                    >
+                      <ButtonIcon as={Terminal} />
+                      <ButtonText>Open Testing Playground</ButtonText>
+                    </Button>
+                  </VStack>
+                )}
+              </Card>
+            </VStack>
+          </VStack>
+        </ResponsiveContainer>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: palette.bgCanvas,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 32,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-  },
-  headerTextCol: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  eyebrow: {
-    color: palette.violetLight,
-    letterSpacing: 1.1,
-    fontWeight: '700',
-  },
-  greeting: {
-    color: palette.textPrimary,
-    fontWeight: '800',
-    marginTop: 2,
-    letterSpacing: -0.4,
-  },
-  planeChip: {
-    backgroundColor: palette.bgElevated,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-  },
-  planeChipText: {
-    color: palette.cyanAccent,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  errorCard: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: palette.amber,
-    padding: 16,
-    marginBottom: 18,
-    gap: 8,
-  },
-  errorHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  errorTitle: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-  },
-  errorSubtitle: {
-    color: palette.textSecondary,
-  },
-  retryButton: {
-    alignSelf: 'flex-start',
-    marginTop: 4,
-    borderColor: palette.amber,
-  },
-  metricsGrid: {
-    gap: 12,
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  sectionBlock: {
-    marginTop: 24,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  sectionHint: {
-    color: palette.textMuted,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  actionCard: {
-    flex: 1,
-    backgroundColor: palette.bgSurface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-  },
-  actionInner: {
-    paddingVertical: 14,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-    gap: 8,
-  },
-  actionLabel: {
-    color: palette.textPrimary,
-    fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  activityCard: {
-    backgroundColor: palette.bgSurface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: palette.borderSubtle,
-    padding: 18,
-  },
-  loadingState: {
-    alignItems: 'center',
-    paddingVertical: 24,
-    gap: 12,
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 18,
-    paddingHorizontal: 12,
-  },
-  emptyIconCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: palette.violetContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  emptyTitle: {
-    color: palette.textPrimary,
-    fontWeight: '700',
-  },
-  emptySubtitle: {
-    color: palette.textSecondary,
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 19,
-  },
-  activityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.borderSubtle,
-    gap: 12,
-  },
-  statusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    minWidth: 46,
-    alignItems: 'center',
-  },
-  statusPillText: {
-    fontWeight: '700',
-  },
-  activityBody: {
-    flex: 1,
-  },
-  activityTitle: {
-    color: palette.textPrimary,
-    fontWeight: '600',
-  },
-  activitySubtitle: {
-    color: palette.textSecondary,
-    marginTop: 2,
-  },
-  activityMeta: {
-    alignItems: 'flex-end',
-  },
-  latencyText: {
-    color: palette.cyanAccent,
-    fontWeight: '600',
-  },
-  timestampText: {
-    color: palette.textMuted,
-    marginTop: 2,
-  },
-});

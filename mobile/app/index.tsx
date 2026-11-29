@@ -1,87 +1,40 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Text } from 'react-native-paper';
-import { palette } from '@/theme/theme';
+import React from 'react';
+import { Braces } from 'lucide-react-native';
+import { Badge, BadgeText } from '@/components/ui/badge';
+import { Box } from '@/components/ui/box';
+import { Heading } from '@/components/ui/heading';
+import { Icon } from '@/components/ui/icon';
+import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 
 export default function SplashScreen() {
-  const pulse = useRef(new Animated.Value(0.92)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 1.05,
-          duration: 1000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 0.92,
-          duration: 1000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
-
   return (
-    <View style={styles.container} accessibilityLabel="Loading HumanAPI">
-      <Animated.View style={[styles.logoRing, { transform: [{ scale: pulse }] }]}>
-        <MaterialCommunityIcons name="api" size={44} color={palette.violetLight} />
-      </Animated.View>
+    <Box
+      className="flex-1 bg-background items-center justify-center px-8"
+      accessibilityLabel="Loading HumanAPI"
+    >
+      <VStack space="lg" className="items-center max-w-sm">
+        <Box className="h-20 w-20 rounded-3xl bg-primary/20 border border-primary/50 items-center justify-center">
+          <Icon as={Braces} size="xl" className="text-primary" />
+        </Box>
 
-      <Text variant="headlineMedium" style={styles.brand}>
-        HumanAPI
-      </Text>
-      <Text variant="bodyMedium" style={styles.tagline}>
-        Your personal data. Scoped REST APIs. Zero backend code.
-      </Text>
+        <Badge variant="outline" className="rounded-full px-3 py-1 border-primary/40 bg-primary/10">
+          <BadgeText className="text-primary">PERSONAL DATA API STUDIO</BadgeText>
+        </Badge>
 
-      <ActivityIndicator
-        animating
-        color={palette.violetPrimary}
-        size="small"
-        style={styles.spinner}
-      />
-    </View>
+        <VStack space="xs" className="items-center">
+          <Heading size="3xl" bold className="text-foreground">
+            HumanAPI
+          </Heading>
+          <Text size="sm" className="text-muted-foreground text-center">
+            Store structured JSONB records and expose read-only REST endpoints
+            protected by scoped tokens.
+          </Text>
+        </VStack>
+
+        <Spinner size="large" className="text-primary mt-4" />
+      </VStack>
+    </Box>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: palette.bgCanvas,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-  },
-  logoRing: {
-    width: 88,
-    height: 88,
-    borderRadius: 26,
-    backgroundColor: palette.violetContainer,
-    borderWidth: 1.5,
-    borderColor: palette.violetPrimary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
-  },
-  brand: {
-    color: palette.textPrimary,
-    fontWeight: '800',
-    letterSpacing: -0.6,
-  },
-  tagline: {
-    color: palette.textSecondary,
-    textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 21,
-  },
-  spinner: {
-    marginTop: 32,
-  },
-});

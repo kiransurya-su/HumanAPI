@@ -1,27 +1,59 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import {
+  Braces,
+  Database,
+  LayoutDashboard,
+  Settings,
+  Terminal,
+} from 'lucide-react-native';
 import React from 'react';
 import { Platform } from 'react-native';
-import { palette } from '@/theme/theme';
+import { Box } from '@/components/ui/box';
+import { Icon } from '@/components/ui/icon';
+
+function NavTabIcon({
+  icon,
+  focused,
+}: {
+  readonly icon: React.ElementType;
+  readonly focused: boolean;
+}) {
+  return (
+    <Box
+      className={
+        focused
+          ? 'h-8 w-12 rounded-full bg-primary/20 border border-primary/50 items-center justify-center'
+          : 'h-8 w-12 rounded-full items-center justify-center'
+      }
+    >
+      <Icon
+        as={icon}
+        size="md"
+        className={focused ? 'text-primary' : 'text-muted-foreground'}
+      />
+    </Box>
+  );
+}
 
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: palette.violetLight,
-        tabBarInactiveTintColor: palette.textMuted,
+        tabBarActiveTintColor: '#F8FAFC',
+        tabBarInactiveTintColor: '#94A3B8',
         tabBarStyle: {
-          backgroundColor: palette.bgTabBar,
-          borderTopColor: palette.borderSubtle,
+          backgroundColor: '#090E1F',
+          borderTopColor: '#1E2B4D',
           borderTopWidth: 1,
-          height: Platform.OS === 'android' ? 64 : 84,
+          height: Platform.OS === 'ios' ? 88 : 76,
           paddingTop: 8,
-          paddingBottom: Platform.OS === 'android' ? 10 : 24,
+          paddingBottom: Platform.OS === 'ios' ? 24 : 12,
         },
         tabBarLabelStyle: {
           fontSize: 11,
-          fontWeight: '600',
+          fontWeight: '700',
+          marginTop: 4,
         },
       }}
     >
@@ -30,12 +62,8 @@ export default function TabsLayout() {
         options={{
           title: 'Dashboard',
           tabBarAccessibilityLabel: 'Dashboard tab',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons
-              name="view-dashboard-outline"
-              size={size}
-              color={color}
-            />
+          tabBarIcon: ({ focused }) => (
+            <NavTabIcon icon={LayoutDashboard} focused={focused} />
           ),
         }}
       />
@@ -44,8 +72,8 @@ export default function TabsLayout() {
         options={{
           title: 'Collections',
           tabBarAccessibilityLabel: 'Collections tab',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="database-outline" size={size} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <NavTabIcon icon={Database} focused={focused} />
           ),
         }}
       />
@@ -54,8 +82,8 @@ export default function TabsLayout() {
         options={{
           title: 'Endpoints',
           tabBarAccessibilityLabel: 'Endpoints tab',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="api" size={size} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <NavTabIcon icon={Braces} focused={focused} />
           ),
         }}
       />
@@ -64,8 +92,8 @@ export default function TabsLayout() {
         options={{
           title: 'Playground',
           tabBarAccessibilityLabel: 'API Playground tab',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="console" size={size} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <NavTabIcon icon={Terminal} focused={focused} />
           ),
         }}
       />
@@ -74,12 +102,8 @@ export default function TabsLayout() {
         options={{
           title: 'Settings',
           tabBarAccessibilityLabel: 'Profile and Settings tab',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons
-              name="account-cog-outline"
-              size={size}
-              color={color}
-            />
+          tabBarIcon: ({ focused }) => (
+            <NavTabIcon icon={Settings} focused={focused} />
           ),
         }}
       />

@@ -10,18 +10,17 @@
   "scripts": {
     "dev:backend": "npm run dev --workspace=backend",
     "dev:mobile": "npm run start --workspace=mobile",
+    "dev:mobile:clear": "npm run start:clear --workspace=mobile",
     "android": "npm run android --workspace=mobile",
     "build:backend": "npm run build --workspace=backend",
     "typecheck": "npm run typecheck --workspace=backend && npm run typecheck --workspace=mobile",
     "test": "npm run test --workspace=backend",
     "prisma:generate": "npm run prisma:generate --workspace=backend",
     "prisma:migrate": "npm run prisma:migrate --workspace=backend",
-    "prisma:seed": "npm run prisma:seed --workspace=backend"
+    "prisma:seed": "npm run prisma:seed --workspace=backend",
+    "check:supabase": "npm run check:supabase --workspace=backend"
   },
   "engines": {
     "node": ">=20.0.0"
-  },
-  "dependencies": {
-    "react-native-web": "~0.19.13"
   }
 }

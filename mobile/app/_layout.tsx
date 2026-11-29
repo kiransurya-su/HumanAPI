@@ -1,14 +1,26 @@
+import '../global.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Slot, useRouter, useSegments } from 'expo-router';
+import { Slot, usePathname, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { PaperProvider } from 'react-native-paper';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import { useAuthStore } from '@/store/auth.store';
-import { humanApiTheme } from '@/theme/theme';
+
+function blurActiveWebElement(): void {
+  if (
+    Platform.OS === 'web' &&
+    typeof document !== 'undefined' &&
+    document.activeElement instanceof HTMLElement
+  ) {
+    document.activeElement.blur();
+  }
+}
 
 function AuthNavigationGate() {
   const router = useRouter();
+  const pathname = usePathname();
   const segments = useSegments();
   const status = useAuthStore((s) => s.status);
   const bootstrap = useAuthStore((s) => s.bootstrap);
@@ -16,6 +28,10 @@ function AuthNavigationGate() {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  useEffect(() => {
+    blurActiveWebElement();
+  }, [pathname]);
 
   useEffect(() => {
     if (status === 'bootstrapping') {
@@ -27,8 +43,10 @@ function AuthNavigationGate() {
     const onSplash = !firstSegment;
 
     if (status === 'unauthenticated' && !inAuthGroup) {
+      blurActiveWebElement();
       router.replace('/(auth)/login');
     } else if (status === 'authenticated' && (inAuthGroup || onSplash)) {
+      blurActiveWebElement();
       router.replace('/(tabs)');
     }
   }, [router, segments, status]);
@@ -52,10 +70,10 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <PaperProvider theme={humanApiTheme}>
-          <StatusBar style="light" backgroundColor="#070B19" />
+        <GluestackUIProvider mode="dark">
+          <StatusBar style="light" />
           <AuthNavigationGate />
-        </PaperProvider>
+        </GluestackUIProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );
