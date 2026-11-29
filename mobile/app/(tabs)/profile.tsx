@@ -1,9 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { KeyRound, LogOut, Server, ShieldCheck, User } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import {
+  Activity,
+  BookOpen,
+  KeyRound,
+  LogOut,
+  Server,
+  ShieldCheck,
+  User,
+} from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { ResponsiveContainer } from '@/components/ResponsiveContainer';
 import { Alert, AlertIcon, AlertText } from '@/components/ui/alert';
 import { Avatar, AvatarFallbackText } from '@/components/ui/avatar';
@@ -44,6 +53,7 @@ import { authApi, MobileApiError, usersApi } from '@/services/api-client';
 import { useAuthStore } from '@/store/auth.store';
 
 export default function ProfileSettingsScreen() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const setUserProfile = useAuthStore((s) => s.setUserProfile);
@@ -274,6 +284,45 @@ export default function ProfileSettingsScreen() {
                       ZERO EXPOSED
                     </BadgeText>
                   </Badge>
+                </HStack>
+              </VStack>
+            </Card>
+
+            <Card className="rounded-2xl bg-card border border-border p-5">
+              <VStack space="md">
+                <Heading size="sm" bold className="text-foreground">
+                  Developer Console & Reference
+                </Heading>
+
+                <HStack space="sm" className="flex-wrap">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onPress={() => router.push('/analytics')}
+                  >
+                    <ButtonIcon as={Activity} />
+                    <ButtonText>Usage Analytics</ButtonText>
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onPress={() => router.push('/endpoints/tokens')}
+                  >
+                    <ButtonIcon as={KeyRound} />
+                    <ButtonText>API Token Vault</ButtonText>
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onPress={() =>
+                      void Linking.openURL(`${MOBILE_ENV.API_URL}/api/docs`)
+                    }
+                  >
+                    <ButtonIcon as={BookOpen} />
+                    <ButtonText>Swagger / OpenAPI Docs</ButtonText>
+                  </Button>
                 </HStack>
               </VStack>
             </Card>

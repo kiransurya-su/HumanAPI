@@ -450,6 +450,16 @@ export default function CollectionDetailScreen() {
                     <ButtonIcon as={Download} />
                     <ButtonText>Export JSON</ButtonText>
                   </Button>
+                  <Button
+                    size="default"
+                    variant="outline"
+                    onPress={() =>
+                      router.push(`/endpoints/builder?collectionId=${collection.id}`)
+                    }
+                  >
+                    <ButtonIcon as={Braces} />
+                    <ButtonText>Expose API</ButtonText>
+                  </Button>
                 </HStack>
               </VStack>
             </Card>

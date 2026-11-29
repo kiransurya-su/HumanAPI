@@ -361,20 +361,29 @@ export default function DashboardScreen() {
                     </VStack>
                   ) : (
                     <VStack space="sm">
-                      <HStack className="items-center justify-between">
+                      <HStack className="items-center justify-between flex-wrap gap-2">
                         <Text size="xs" bold className="text-success font-mono">
                           STAGE 3 · PUBLIC DATA ROUTE ({endpointsCount} ACTIVE)
                         </Text>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onPress={() => void handleCopyCurl()}
-                        >
-                          <ButtonIcon as={copiedCurl ? CheckIcon : CopyIcon} />
-                          <ButtonText>
-                            {copiedCurl ? 'Copied!' : 'Copy cURL'}
-                          </ButtonText>
-                        </Button>
+                        <HStack space="xs">
+                          <Button
+                            size="sm"
+                            onPress={() => router.push('/endpoints/builder')}
+                          >
+                            <ButtonIcon as={AddIcon} />
+                            <ButtonText>Build API</ButtonText>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onPress={() => void handleCopyCurl()}
+                          >
+                            <ButtonIcon as={copiedCurl ? CheckIcon : CopyIcon} />
+                            <ButtonText>
+                              {copiedCurl ? 'Copied!' : 'Copy cURL'}
+                            </ButtonText>
+                          </Button>
+                        </HStack>
                       </HStack>
                       <Text size="xs" className="text-info font-mono">
                         {sampleCurl}
@@ -448,7 +457,7 @@ export default function DashboardScreen() {
                   value={isLoading ? '—' : requestsCount}
                   icon={Activity}
                   tone="warning"
-                  onPress={() => router.push('/(tabs)/playground')}
+                  onPress={() => router.push('/analytics')}
                 />
               </HStack>
             </VStack>
@@ -465,7 +474,7 @@ export default function DashboardScreen() {
                   </Text>
                 </VStack>
 
-                <HStack space="xs">
+                <HStack space="xs" className="items-center flex-wrap">
                   {WINDOW_OPTIONS.map((days) => (
                     <Button
                       key={days}
@@ -476,6 +485,13 @@ export default function DashboardScreen() {
                       <ButtonText>{days}d</ButtonText>
                     </Button>
                   ))}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onPress={() => router.push('/analytics')}
+                  >
+                    <ButtonText>Analytics →</ButtonText>
+                  </Button>
                 </HStack>
               </HStack>
 

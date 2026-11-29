@@ -1,2 +1,5 @@
-// Phase 3 & 4 module: Custom Endpoints & Data Execution (/api/v1/endpoints & /v1/data/:slug)
-export {};
+export * from './endpoints.schemas';
+export * from './endpoints.repository';
+export * from './endpoints.service';
+export * from './endpoints.controller';
+export * from './endpoints.routes';

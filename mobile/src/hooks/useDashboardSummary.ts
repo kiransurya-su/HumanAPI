@@ -12,3 +12,14 @@ export function useDashboardSummary(days = 30) {
     staleTime: 30_000,
   });
 }
+
+export function useUsageAnalytics(days = 30, endpointId?: string) {
+  const status = useAuthStore((s) => s.status);
+
+  return useQuery({
+    queryKey: ['analytics', 'usage', days, endpointId ?? 'all'],
+    queryFn: () => analyticsApi.getUsage(days, endpointId),
+    enabled: status === 'authenticated',
+    staleTime: 15_000,
+  });
+}

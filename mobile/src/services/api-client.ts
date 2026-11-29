@@ -4,14 +4,22 @@ import type {
   ApiErrorDetail,
   ApiErrorEnvelope,
   ApiSuccessEnvelope,
+  ApiTokenItem,
   AuthResponseData,
   AuthUser,
   CollectionFieldDefinition,
   CollectionItem,
+  CustomEndpointItem,
   DashboardSummary,
   DataRecordItem,
+  EndpointAllowedFilter,
+  EndpointPreviewResponse,
+  EndpointSortConfig,
   ExportCollectionBundle,
+  IssuedApiTokenResponse,
+  PaginatedEndpointLogsResponse,
   PaginatedRecordsResponse,
+  UsageAnalyticsReport,
 } from '@/types/api';
 
 export class MobileApiError extends Error {
@@ -207,6 +215,15 @@ export const analyticsApi = {
   getSummary(days = 30) {
     return apiRequest<DashboardSummary>(`/api/v1/analytics/summary?days=${days}`);
   },
+
+  getUsage(days = 30, endpointId?: string) {
+    const epParam = endpointId
+      ? `&endpointId=${encodeURIComponent(endpointId)}`
+      : '';
+    return apiRequest<UsageAnalyticsReport>(
+      `/api/v1/analytics/usage?days=${days}${epParam}`,
+    );
+  },
 };
 
 export const collectionsApi = {
@@ -295,5 +312,131 @@ export const recordsApi = {
     return apiRequest<ExportCollectionBundle>(
       `/api/v1/collections/${collectionId}/records/export?archive=${archive ? 'true' : 'false'}`,
     );
+  },
+};
+
+export const endpointsApi = {
+  list(collectionId?: string) {
+    const query = collectionId ? `?collectionId=${encodeURIComponent(collectionId)}` : '';
+    return apiRequest<CustomEndpointItem[]>(`/api/v1/endpoints${query}`);
+  },
+
+  getById(id: string) {
+    return apiRequest<CustomEndpointItem>(`/api/v1/endpoints/${id}`);
+  },
+
+  create(input: {
+    collectionId: string;
+    name: string;
+    slug: string;
+    selectedFields: string[];
+    allowedFilters: EndpointAllowedFilter[];
+    sort?: EndpointSortConfig | null;
+    isActive?: boolean;
+  }) {
+    return apiRequest<CustomEndpointItem>('/api/v1/endpoints', {
+      method: 'POST',
+      body: {
+        ...input,
+        method: 'GET',
+      },
+    });
+  },
+
+  update(
+    id: string,
+    input: {
+      name?: string;
+      slug?: string;
+      selectedFields?: string[];
+      allowedFilters?: EndpointAllowedFilter[];
+      sort?: EndpointSortConfig | null;
+      isActive?: boolean;
+    },
+  ) {
+    return apiRequest<CustomEndpointItem>(`/api/v1/endpoints/${id}`, {
+      method: 'PATCH',
+      body: input,
+    });
+  },
+
+  remove(id: string) {
+    return apiRequest<{ deleted: boolean }>(`/api/v1/endpoints/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  previewSaved(id: string, page = 1, limit = 5) {
+    return apiRequest<EndpointPreviewResponse>(
+      `/api/v1/endpoints/${id}/preview?page=${page}&limit=${limit}`,
+    );
+  },
+
+  previewDraft(input: {
+    collectionId: string;
+    slug?: string;
+    selectedFields: string[];
+    allowedFilters?: EndpointAllowedFilter[];
+    sort?: EndpointSortConfig | null;
+    limit?: number;
+  }) {
+    return apiRequest<EndpointPreviewResponse>('/api/v1/endpoints/preview', {
+      method: 'POST',
+      body: input,
+    });
+  },
+
+  listLogs(id: string, page = 1, limit = 25) {
+    return rawJsonRequest<PaginatedEndpointLogsResponse>(
+      `/api/v1/endpoints/${id}/logs?page=${page}&limit=${limit}`,
+    );
+  },
+};
+
+export const tokensApi = {
+  listByEndpoint(endpointId: string) {
+    return apiRequest<ApiTokenItem[]>(`/api/v1/endpoints/${endpointId}/tokens`);
+  },
+
+  listAll() {
+    return apiRequest<ApiTokenItem[]>('/api/v1/tokens');
+  },
+
+  create(
+    endpointId: string,
+    input: { name: string; expiresInDays?: number | null },
+  ) {
+    return apiRequest<IssuedApiTokenResponse>(
+      `/api/v1/endpoints/${endpointId}/tokens`,
+      {
+        method: 'POST',
+        body: input,
+      },
+    );
+  },
+
+  revoke(tokenId: string) {
+    return apiRequest<ApiTokenItem>(`/api/v1/tokens/${tokenId}/revoke`, {
+      method: 'POST',
+    });
+  },
+
+  regenerate(tokenId: string) {
+    return apiRequest<IssuedApiTokenResponse>(
+      `/api/v1/tokens/${tokenId}/regenerate`,
+      {
+        method: 'POST',
+      },
+    );
+  },
+
+  remove(tokenId: string, permanent = false) {
+    return apiRequest<{
+      deleted: boolean;
+      revoked: boolean;
+      token?: ApiTokenItem;
+    }>(`/api/v1/tokens/${tokenId}?permanent=${permanent ? 'true' : 'false'}`, {
+      method: 'DELETE',
+    });
   },
 };
