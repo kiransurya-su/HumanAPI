@@ -20,9 +20,16 @@
     "prisma:migrate": "npm run prisma:migrate --workspace=backend",
     "prisma:deploy": "npm run prisma:deploy --workspace=backend",
     "prisma:seed": "npm run prisma:seed --workspace=backend",
-    "check:supabase": "npm run check:supabase --workspace=backend"
+    "check:supabase": "npm run check:supabase --workspace=backend",
+    "dev": "concurrently --kill-others --names api,studio \"npm run dev:backend\" \"npm run dev:mobile\""
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  },
+  "overrides": {
+    "react-native-svg": "15.12.1"
   }
 }

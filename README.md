@@ -71,14 +71,12 @@ HumanAPI/
 
 4. **Start Backend & Mobile/Web Studio**:
    ```bash
-   # Terminal 1 — Express API Gateway (http://localhost:4000 & http://localhost:4000/api/docs)
-   npm run dev:backend
-
-   # Terminal 2 — Expo Mobile / Web Studio (http://localhost:8081)
-   npm run dev:mobile:clear
+   npm run dev
    ```
 
 ---
+
+Open the [web studio](http://localhost:8081). The API runs at [localhost:4000](http://localhost:4000/health). For a physical phone, set `EXPO_PUBLIC_API_URL` to the development computer’s LAN address before starting Expo.
 
 ## Verification & Production Build Commands
 
@@ -89,4 +87,4 @@ HumanAPI/
 | `npm run build:backend` | Generates Prisma Client and compiles production backend to `backend/dist/` |
 | `npm run check:supabase` | Verifies live Supabase Postgres, Auth, and Storage connectivity |
 
-For cloud and mobile store deployment instructions, see [DEPLOYMENT.md](file:///Users/kiransurya/HumanAPI/DEPLOYMENT.md).
+For cloud and mobile store deployment instructions, see [DEPLOYMENT.md](DEPLOYMENT.md).

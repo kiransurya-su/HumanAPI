@@ -5,7 +5,6 @@ import {
   Database,
   FileJson2,
   RefreshCw,
-  ShieldCheck,
   Terminal,
 } from 'lucide-react-native';
 import React, { useState } from 'react';
@@ -13,7 +12,7 @@ import { Platform } from 'react-native';
 import { ResponsiveContainer } from '@/components/ResponsiveContainer';
 import { StatCard } from '@/components/StatCard';
 import { Alert, AlertIcon, AlertText } from '@/components/ui/alert';
-import { Badge, BadgeIcon, BadgeText } from '@/components/ui/badge';
+import { Badge, BadgeText } from '@/components/ui/badge';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -119,7 +118,7 @@ export default function DashboardScreen() {
 
   const { data, isLoading, isRefetching, isError, error, refetch } =
     useDashboardSummary(windowDays);
-  const { data: collections } = useCollectionsList();
+  const { data: collections, isError: collectionsFailed } = useCollectionsList();
 
   const firstName =
     user?.displayName?.split(' ')[0] || user?.email?.split('@')[0] || 'Builder';
@@ -157,7 +156,7 @@ export default function DashboardScreen() {
             <HStack className="items-center justify-between">
               <VStack space="xs" className="flex-1 pr-3">
                 <Text size="xs" bold className="text-primary font-mono">
-                  HUMANAPI CONTROL PLANE
+                  HumanAPI Studio
                 </Text>
                 <Heading size="2xl" bold className="text-foreground">
                   Welcome, {firstName}
@@ -165,14 +164,6 @@ export default function DashboardScreen() {
               </VStack>
 
               <HStack space="sm" className="items-center">
-                <Badge
-                  variant="outline"
-                  className="rounded-full px-3 py-1.5 bg-card border-border gap-1.5"
-                >
-                  <BadgeIcon as={ShieldCheck} className="text-success" />
-                  <BadgeText className="text-info font-mono">PLANE A</BadgeText>
-                </Badge>
-
                 <Button
                   size="icon"
                   variant="outline"
@@ -199,16 +190,56 @@ export default function DashboardScreen() {
               </Alert>
             ) : null}
 
+            <VStack space="md" className="w-full lg:flex-row">
+              <HStack space="md" className="w-full lg:w-auto lg:flex-1">
+                <StatCard
+                  label="Collections"
+                  subtitle="Typed schemas"
+                  value={!data ? '—' : collectionsCount}
+                  icon={Database}
+                  tone="primary"
+                  onPress={() => router.push('/(tabs)/collections')}
+                />
+                <StatCard
+                  label="Data Records"
+                  subtitle="Schema-validated rows"
+                  value={!data ? '—' : recordsCount}
+                  icon={FileJson2}
+                  tone="info"
+                  onPress={() => router.push('/(tabs)/collections')}
+                />
+              </HStack>
+
+              <HStack space="md" className="w-full lg:w-auto lg:flex-1">
+                <StatCard
+                  label="Active Endpoints"
+                  subtitle="GET /v1/data/:slug"
+                  value={!data ? '—' : endpointsCount}
+                  icon={Braces}
+                  tone="success"
+                  onPress={() => router.push('/(tabs)/endpoints')}
+                />
+                <StatCard
+                  label={`Requests (${windowDays}d)`}
+                  subtitle="Consumer requests"
+                  value={!data ? '—' : requestsCount}
+                  icon={Activity}
+                  tone="warning"
+                  onPress={() => router.push('/analytics')}
+                />
+              </HStack>
+            </VStack>
+
             {/* Interactive 3-Stage Gateway Card */}
             <Card className="rounded-2xl bg-card border border-primary/30 p-5">
               <VStack space="md">
                 <HStack className="items-start justify-between">
                   <VStack space="xs" className="flex-1 pr-3">
                     <Heading size="lg" bold className="text-foreground">
-                      Interactive API Pipeline
+                      Workspace
                     </Heading>
                     <Text size="sm" className="text-muted-foreground">
-                      Tap any stage below to inspect your live workspace state.
+                      Manage your collections, records and published APIs.
                     </Text>
                   </VStack>
                   <Box className="h-11 w-11 rounded-2xl bg-primary/15 border border-primary/40 items-center justify-center">
@@ -303,15 +334,8 @@ export default function DashboardScreen() {
                     <VStack space="sm">
                       <HStack className="items-center justify-between">
                         <Text size="xs" bold className="text-primary font-mono">
-                          STAGE 1 · TYPED COLLECTIONS ({collectionsCount})
+                          STAGE 1 · COLLECTIONS ({collections?.length ?? '—'})
                         </Text>
-                        <Button
-                          size="sm"
-                          onPress={() => router.push('/collections/editor')}
-                        >
-                          <ButtonIcon as={AddIcon} />
-                          <ButtonText>New Collection</ButtonText>
-                        </Button>
                       </HStack>
 
                       {collections && collections.length > 0 ? (
@@ -333,8 +357,9 @@ export default function DashboardScreen() {
                         </HStack>
                       ) : (
                         <Text size="xs" className="text-muted-foreground">
-                          No collections yet. Tap New Collection to define your first
-                          JSONB schema.
+                          {collections
+                            ? 'Create a collection to define your first schema.'
+                            : collectionsFailed ? 'Collections are unavailable.' : 'Loading collections…'}
                         </Text>
                       )}
                     </VStack>
@@ -342,7 +367,7 @@ export default function DashboardScreen() {
                     <VStack space="sm">
                       <HStack className="items-center justify-between">
                         <Text size="xs" bold className="text-info font-mono">
-                          STAGE 2 · VALIDATED DOCUMENTS ({recordsCount})
+                          STAGE 2 · RECORDS ({data?.recordsCount ?? '—'})
                         </Text>
                         <Button
                           size="sm"
@@ -363,7 +388,7 @@ export default function DashboardScreen() {
                     <VStack space="sm">
                       <HStack className="items-center justify-between flex-wrap gap-2">
                         <Text size="xs" bold className="text-success font-mono">
-                          STAGE 3 · PUBLIC DATA ROUTE ({endpointsCount} ACTIVE)
+                          STAGE 3 · ENDPOINTS ({data?.activeEndpointsCount ?? '—'} ACTIVE)
                         </Text>
                         <HStack space="xs">
                           <Button
@@ -404,7 +429,7 @@ export default function DashboardScreen() {
                   <Button
                     size="default"
                     variant="secondary"
-                    onPress={() => router.push('/(tabs)/endpoints')}
+                    onPress={() => router.push('/endpoints/builder')}
                   >
                     <ButtonIcon as={Braces} />
                     <ButtonText>API Builder</ButtonText>
@@ -421,56 +446,15 @@ export default function DashboardScreen() {
               </VStack>
             </Card>
 
-            {/* Full-Width 2x2 Bento Stat Grid */}
-            <VStack space="md" className="w-full">
-              <HStack space="md" className="w-full">
-                <StatCard
-                  label="Collections"
-                  subtitle="Typed JSONB + GIN"
-                  value={isLoading ? '—' : collectionsCount}
-                  icon={Database}
-                  tone="primary"
-                  onPress={() => router.push('/(tabs)/collections')}
-                />
-                <StatCard
-                  label="Data Records"
-                  subtitle="Schema-validated rows"
-                  value={isLoading ? '—' : recordsCount}
-                  icon={FileJson2}
-                  tone="info"
-                  onPress={() => router.push('/(tabs)/collections')}
-                />
-              </HStack>
-
-              <HStack space="md" className="w-full">
-                <StatCard
-                  label="Active Endpoints"
-                  subtitle="GET /v1/data/:slug"
-                  value={isLoading ? '—' : endpointsCount}
-                  icon={Braces}
-                  tone="success"
-                  onPress={() => router.push('/(tabs)/endpoints')}
-                />
-                <StatCard
-                  label={`Requests (${windowDays}d)`}
-                  subtitle="Scoped hapi_ traffic"
-                  value={isLoading ? '—' : requestsCount}
-                  icon={Activity}
-                  tone="warning"
-                  onPress={() => router.push('/analytics')}
-                />
-              </HStack>
-            </VStack>
-
             {/* Interactive Telemetry Section with Live Window Selector */}
             <VStack space="md">
               <HStack className="items-center justify-between flex-wrap gap-2">
                 <VStack>
                   <Heading size="md" bold className="text-foreground">
-                    Live Consumer Telemetry
+                    Recent activity
                   </Heading>
                   <Text size="xs" className="text-muted-foreground">
-                    Plane B executions (Bearer tokens redacted)
+                    Requests and workspace activity
                   </Text>
                 </VStack>
 
@@ -503,6 +487,8 @@ export default function DashboardScreen() {
                       Syncing request telemetry...
                     </Text>
                   </VStack>
+                ) : isError && !data ? (
+                  <Text size="sm" className="text-muted-foreground">Activity is unavailable.</Text>
                 ) : data?.recentActivity && data.recentActivity.length > 0 ? (
                   <VStack>
                     {data.recentActivity.map((item) => (
@@ -511,20 +497,6 @@ export default function DashboardScreen() {
                   </VStack>
                 ) : (
                   <VStack space="md" className="items-center py-4">
-                    <Box className="rounded-xl bg-background border border-border px-4 py-2.5">
-                      <HStack space="sm" className="items-center">
-                        <Badge className="rounded bg-success/15 border border-success/40">
-                          <BadgeText className="text-success font-mono">200</BadgeText>
-                        </Badge>
-                        <Text size="xs" className="text-foreground font-mono">
-                          GET /v1/data/reading-list
-                        </Text>
-                        <Text size="xs" bold className="text-info font-mono">
-                          14ms
-                        </Text>
-                      </HStack>
-                    </Box>
-
                     <VStack space="xs" className="items-center max-w-md">
                       <Heading size="sm" bold className="text-foreground">
                         No consumer traffic in the last {windowDays} days

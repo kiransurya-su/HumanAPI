@@ -110,10 +110,10 @@ export default function RegisterScreen() {
                 </Box>
                 <VStack>
                   <Heading size="xl" bold className="text-foreground">
-                    Create your vault
+                    Create an account
                   </Heading>
                   <Text size="xs" className="text-muted-foreground">
-                    Isolated owner workspace backed by Supabase PostgreSQL
+                    Set up your HumanAPI workspace.
                   </Text>
                 </VStack>
               </HStack>
@@ -226,7 +226,7 @@ export default function RegisterScreen() {
                             <InputIcon as={Lock} />
                           </InputSlot>
                           <InputField
-                            placeholder="Create strong password"
+                            placeholder="At least 8 characters"
                             secureTextEntry={!showPassword}
                             autoCapitalize="none"
                             accessibilityLabel="Password"
@@ -235,6 +235,7 @@ export default function RegisterScreen() {
                             onChangeText={onChange}
                           />
                           <InputSlot
+                            accessibilityLabel={showPassword ? 'Hide passwords' : 'Show passwords'}
                             className="pr-1"
                             onPress={() => setShowPassword((prev) => !prev)}
                           >
@@ -296,7 +297,7 @@ export default function RegisterScreen() {
                     {isSubmitting ? (
                       <>
                         <ButtonSpinner />
-                        <ButtonText>Creating vault...</ButtonText>
+                        <ButtonText>Creating account…</ButtonText>
                       </>
                     ) : (
                       <>

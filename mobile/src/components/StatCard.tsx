@@ -16,28 +16,23 @@ const TONE_STYLES: Record<
   {
     iconWrap: string;
     iconText: string;
-    bar: string;
   }
 > = {
   primary: {
     iconWrap: 'bg-primary/15 border-primary/40',
     iconText: 'text-primary',
-    bar: 'bg-primary',
   },
   info: {
     iconWrap: 'bg-info/15 border-info/40',
     iconText: 'text-info',
-    bar: 'bg-info',
   },
   success: {
     iconWrap: 'bg-success/15 border-success/40',
     iconText: 'text-success',
-    bar: 'bg-success',
   },
   warning: {
     iconWrap: 'bg-warning/15 border-warning/40',
     iconText: 'text-warning',
-    bar: 'bg-warning',
   },
 };
 
@@ -68,8 +63,7 @@ export function StatCard({
       accessibilityLabel={`${label}: ${value}`}
       className="flex-1"
     >
-      <Card className="w-full rounded-2xl bg-card border border-border p-4 data-[hover=true]:border-primary/60 data-[active=true]:bg-secondary">
-        <Box className={`h-1 w-10 rounded-full mb-3 ${toneCfg.bar}`} />
+      <Card className="w-full flex-1 rounded-2xl bg-card border border-border p-4 data-[hover=true]:border-primary/60 data-[active=true]:bg-secondary">
         <VStack space="sm">
           <HStack className="items-center justify-between">
             <Box
@@ -91,10 +85,10 @@ export function StatCard({
           </Heading>
 
           <VStack space="xs">
-            <Text size="sm" bold isTruncated className="text-foreground">
+            <Text size="sm" bold className="text-foreground">
               {label}
             </Text>
-            <Text size="xs" isTruncated className="text-muted-foreground">
+            <Text size="xs" className="text-muted-foreground">
               {subtitle}
             </Text>
           </VStack>
